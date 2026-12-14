@@ -14,7 +14,7 @@ interface ModuleHeaderProps {
 
 const CATEGORY_GROUPS: Record<string, string[]> = {
   开发工具: ["regex-sandbox", "bluetooth-printer", "barcode-generator", "json-toolkit"],
-  设计工具: ["color-calculator", "visual-page-builder", "floor-plan-generator"],
+  设计工具: ["abc-sheet-generator", "color-calculator", "visual-page-builder", "floor-plan-generator"],
   生活工具: ["unit-converter", "habit-tracker"],
 };
 

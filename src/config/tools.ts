@@ -48,6 +48,15 @@ export const tools: Tool[] = [
     keywords: "json 格式化 压缩 校验 JSONPath 转换 统计",
   },
   {
+    id: "abc-sheet-generator",
+    name: "曲谱生成器",
+    description: "用 ABC 记谱法编写旋律，实时生成 Canvas 五线谱，支持调号、拍号、和弦、连音线、反复记号、播放试听与 PNG 导出",
+    icon: "🎼",
+    category: "设计工具",
+    path: "/abc-sheet-generator",
+    keywords: "abc 曲谱 五线谱 乐谱 简谱 music score sheet 生成器 记谱",
+  },
+  {
     id: "color-calculator",
     name: "颜色计算器",
     description: "计算颜色搭配、对比度、色盲友好度，验证WCAG标准，模拟色盲视图，支持HEX、RGB、HSL、HSV颜色格式、颜色渐变生成实验室",

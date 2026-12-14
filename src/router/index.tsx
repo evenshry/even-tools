@@ -9,6 +9,7 @@ import FloorPlanGenerator from "@/modules/floor-plan-generator";
 import BluetoothPrinter from "@/modules/bluetooth-printer";
 import BarcodeGenerator from "@/modules/barcode-generator";
 import JsonToolkit from "@/modules/json-toolkit";
+import AbcSheetGenerator from "@/modules/abc-sheet-generator";
 import ToolNavigation from "@/components/ToolNavigation";
 import { tools } from "@/config/tools";
 
@@ -67,6 +68,10 @@ export const router = createHashRouter([
       {
         path: "/json-toolkit", // JSON 工具箱页面
         element: <JsonToolkit />,
+      },
+      {
+        path: "/abc-sheet-generator", // 曲谱生成器页面
+        element: <AbcSheetGenerator />,
       },
     ],
   },
