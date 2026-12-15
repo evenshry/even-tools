@@ -105,17 +105,18 @@ export function readDots(line: string, start: number): { dots: number; next: num
   return { dots, next: i };
 }
 
-/** 读小节线：| || |] |: :| :|: :: */
+/** 读小节线：| || |] |] | |: :| :|: :: |[| */
 export function readBarline(line: string, start: number): { type: BarlineType; next: number } | null {
+  // 先匹配三字符形式，避免 "|]|" 被 "|]" 抢先截断成 final
+  const three = line.slice(start, start + 3);
+  if (three === ":|:") return { type: "repeatBoth", next: start + 3 };
+  if (three === "|]|") return { type: "repeatEnd", next: start + 3 };
+  if (three === "|[|") return { type: "repeatStart", next: start + 3 };
   const two = line.slice(start, start + 2);
   if (two === "|:") return { type: "repeatStart", next: start + 2 };
   if (two === "||") return { type: "double", next: start + 2 };
   if (two === "|]") return { type: "final", next: start + 2 };
-  if (two === ":|") {
-    const three = line.slice(start, start + 3);
-    if (three === ":|:") return { type: "repeatBoth", next: start + 3 };
-    return { type: "repeatEnd", next: start + 2 };
-  }
+  if (two === ":|") return { type: "repeatEnd", next: start + 2 };
   if (two === "::") return { type: "repeatBoth", next: start + 2 };
   if (line[start] === "|") return { type: "single", next: start + 1 };
   if (line[start] === ":") return { type: "single", next: start + 1 };

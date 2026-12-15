@@ -69,6 +69,12 @@ export function parseSingleVoice(
   let localKey: KeySignatureInfo = ctx.key;
   let localClef: ClefType = ctx.clef;
 
+  // V: 行上的 clef 属性覆盖（优先级低于块内 K: 行的 clef 检测）
+  const vClef = block.voiceAttrs?.clef;
+  if (vClef === "treble" || vClef === "bass" || vClef === "alto") {
+    localClef = vClef;
+  }
+
   let warnedLyrics = false;
   let hasLocalKeyOverride = false;
 
@@ -316,7 +322,8 @@ export function parseSingleVoice(
           const record: TupletInfo = {
             id: nextTupletId++,
             count: tuplet.count,
-            inTimeOf: tuplet.r,
+            // 连音符"实际占用"的时值份数是 q（如三连音为 2），缩放系数 = q/r
+            inTimeOf: tuplet.q,
             label: String(tuplet.count),
             noteIds: [],
           };

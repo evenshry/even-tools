@@ -2,6 +2,7 @@
 // 与 abcParser 对称，用于图形化编辑后同步回编辑器文本框
 
 import type { Tune, Voice, ScoreNote, ScorePitch, TupletInfo } from "../types";
+import { dotFactor } from "./tokenizer";
 
 const STEP_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
 
@@ -16,6 +17,30 @@ function findTupletCount(note: ScoreNote, tuplets: TupletInfo[]): number {
   if (note.tupletId === null) return 0;
   const t = tuplets.find((x) => x.id === note.tupletId);
   return t ? t.count : 3;
+}
+
+/** 把时值（相对 L 的倍数）格式化成 ABC duration token；支持整数、1/q、p/q */
+function formatDurationToken(d: number): string {
+  if (d === 1) return "";
+  const { p, q } = approxFraction(d);
+  if (q === 1) return `${p}`;
+  if (p === 1) return `/${q}`;
+  return `${p}/${q}`;
+}
+
+/** 有理数近似：找分母 ≤ 64 的最简分数，避免输出 1.3333333333 这类长小数 */
+function approxFraction(d: number): { p: number; q: number } {
+  for (let q = 1; q <= 64; q++) {
+    const p = d * q;
+    if (Math.abs(p - Math.round(p)) < 1e-6) return { p: Math.round(p), q };
+  }
+  return { p: Math.round(d), q: 1 };
+}
+
+/** tempoBeat（全音符单位）→ Q: 字段的分数形式，如 0.25 → "1/4" */
+function beatToFraction(beats: number): string {
+  const { p, q } = approxFraction(beats);
+  return `${p}/${q}`;
 }
 
 /** 把一个 ScoreNote 编码成 ABC token 字符串 */
@@ -36,6 +61,9 @@ function encodeNote(
     token += `(${cnt}`;
   }
 
+  // 连线（slur）起始： "("
+  if (note.slurStart) token += "(";
+
   // 文字和弦："C" 前缀
   if (note.chordSymbol) {
     token += `"${note.chordSymbol}" `;
@@ -51,23 +79,28 @@ function encodeNote(
 
   if (isChord) token += "]";
 
-  // 时值换算：duration 以四分音符为单位，ABC duration 字符串是相对 L: defaultLength 的倍数
-  const d = note.duration / defaultLength;
-  if (d === 1) {
-    // 默认时值不写
-  } else if (d < 1) {
-    token += `/${Math.max(1, Math.round(1 / d))}`;
-  } else if (Number.isInteger(d)) {
-    token += `${d}`;
-  } else {
-    token += `${d}`;
+  // 时值换算：duration 以四分音符为单位（已含附点系数），先除回 dotFactor 得到基础时值，
+  // token 相对 L: defaultLength（全音符单位）；附点用 "." 后缀表达，避免附点被计入 token 后二次缩放
+  // L:1/4 → defaultLength=0.25（全音符），四分音符 duration=1 → d = 1/(0.25*4) = 1 → 默认不写
+  let d = note.duration / dotFactor(note.dots) / (defaultLength * 4);
+  // 连音符内的音符：parser 会把 token 再乘 (inTimeOf/count)，因此写 token 时要预先除回去，
+  // 让 "(3" 前缀承载缩放语义（标准 ABC 惯例）
+  if (note.tupletId !== null) {
+    const t = allTuplets.find((x) => x.id === note.tupletId);
+    if (t && t.count > 0 && t.inTimeOf > 0) {
+      d = d * (t.count / t.inTimeOf);
+    }
   }
+  token += formatDurationToken(d);
 
   // 附点
   for (let i = 0; i < note.dots; i++) token += ".";
 
-  // 延音线 / 连音线（首音和尾音标记）
+  // 延音线（tie）
   if (note.tieToNext) token += "-";
+
+  // 连线（slur）结束： ")"
+  if (note.slurEnd) token += ")";
 
   return token;
 }
@@ -89,17 +122,13 @@ function encodeSinglePitch(p: ScorePitch): string {
 
 function encodeRest(note: ScoreNote, defaultLength: number): string {
   let s = "z";
-  const d = note.duration / defaultLength;
-  if (d !== 1) {
-    if (d < 1) s += `/${Math.max(1, Math.round(1 / d))}`;
-    else if (Number.isInteger(d)) s += `${d}`;
-    else s += `${d}`;
-  }
+  const d = note.duration / dotFactor(note.dots) / (defaultLength * 4);
+  s += formatDurationToken(d);
   for (let i = 0; i < note.dots; i++) s += ".";
   return s;
 }
 
-/** 把 BarlineType 编码成 ABC 字符串 */
+/** 把 BarlineType 编码成 ABC 字符串（与 readBarline 的解析形式一一对应，保证往返一致） */
 function barlineToString(type: string): string {
   switch (type) {
     case "single": return "|";
@@ -107,7 +136,7 @@ function barlineToString(type: string): string {
     case "final": return "|]";
     case "repeatStart": return "|[|";
     case "repeatEnd": return "|]|";
-    case "repeatBoth": return "||";
+    case "repeatBoth": return ":|:";
     default: return "|";
   }
 }
@@ -154,19 +183,17 @@ function voiceToMusicLines(
   return lines;
 }
 
-/** 编码歌词：w: 音节行，每个 verse 一行 */
+/** 编码歌词：w: 音节行，每个 verse 一行
+ * 输出约定：每个音节独立 token，带延长记号的音节后跟独立的 "-" 标记。
+ * 这样与 parser 的绑定语义严格一致（token "词-" 与 "词 -" 绑定同一音符、同样的 ext 标记），保证往返稳定。
+ */
 function voiceToLyricLines(voice: Voice): string[] {
   const lines: string[] = [];
   for (const ly of voice.lyrics) {
     const parts: string[] = [];
     for (const syl of ly.syllables) {
-      if (syl.extension) {
-        // melisma：给上一个音节加 "-" 后缀
-        const last = parts.length > 0 ? parts[parts.length - 1] : "";
-        parts[parts.length - 1] = last + "-";
-      } else {
-        parts.push(syl.text);
-      }
+      parts.push(syl.text);
+      if (syl.extension) parts.push("-");
     }
     if (parts.length > 0) {
       lines.push(`w:${parts.join(" ")}`);
@@ -194,14 +221,14 @@ export function abcStringify(tune: Tune): string {
     lines.push(`M:${tune.meterNumerator}/${tune.meterDenominator}`);
   }
 
-  // 默认时值（统一 L:1/4 基准）
-  lines.push("L:1/4");
+  // 默认时值：沿用 tune 实际使用的 defaultLength（全音符单位），保证与解析端一致
+  const defaultLength = tune.defaultLength > 0 ? tune.defaultLength : 0.25;
+  const lq = approxFraction(defaultLength);
+  lines.push(`L:1/${lq.q}`);
 
-  // 速度
+  // 速度：tempoBeat 为全音符单位（0.25 = 四分音符），直接转分数写回 Q:
   if (tune.tempoBeat) {
-    const beatMap: Record<number, string> = { 0.25: "1/1", 0.5: "1/2", 1: "1/4", 2: "1/8" };
-    const beatStr = beatMap[tune.tempoBeat] ?? "1/4";
-    lines.push(`Q:${beatStr}=${tune.tempo}`);
+    lines.push(`Q:${beatToFraction(tune.tempoBeat)}=${tune.tempo}`);
   } else {
     lines.push(`Q:1/4=${tune.tempo}`);
   }
@@ -216,15 +243,16 @@ export function abcStringify(tune: Tune): string {
   lines.push("");
 
   // 声部
-  const defaultLength = 0.25; // L:1/4 → duration 1.0 (quarter)
   const targetBeats = tune.meterNumerator || 4; // 每行按拍号分行
 
   for (let i = 0; i < tune.voices.length; i++) {
     const v = tune.voices[i];
 
     if (tune.voices.length > 1) {
-      const vLine = [`V:${v.name || String(i + 1)}`];
-      if (v.clef) vLine.push(`clef=${v.clef}`);
+      const vLine = [`V:${i + 1}`];
+      if (v.name && v.name !== String(i + 1)) vLine.push(`name="${v.name}"`);
+      // 只在声部谱号与全局不同（override）时输出，避免重复 clef 字段
+      if (v.clef && v.clef !== tune.clef) vLine.push(`clef=${v.clef}`);
       lines.push(vLine.join(" "));
     }
 

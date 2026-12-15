@@ -11,14 +11,33 @@ describe("splitVoiceBlocks", () => {
     expect(blocks[0].musicLines).toHaveLength(2); // 两行 source
   });
 
-  it("多声部 → 各 V: 切成独立 block", () => {
+  it("多声部 → 各 V: 切成独立 block（voiceName 取干净名）", () => {
     const src = "X:1\nK:C\nV:1 主旋律\nC D E\nV:2 低音\nz z G,";
     const { blocks } = splitVoiceBlocks(src);
     expect(blocks).toHaveLength(2);
-    expect(blocks[0].voiceName).toBe("1 主旋律");
+    expect(blocks[0].voiceName).toBe("主旋律");
     expect(blocks[0].musicLines).toHaveLength(1);
-    expect(blocks[1].voiceName).toBe("2 低音");
+    expect(blocks[1].voiceName).toBe("低音");
     expect(blocks[1].musicLines).toHaveLength(1);
+  });
+
+  it("V: 续声明 → 同一声部合并为一个 block", () => {
+    const src = "X:1\nK:C\nV:1 主旋律\nC D E\nV:2 低音\nz z G,\nV:1\nG A B\nV:2\nC, D, E,\n";
+    const { blocks } = splitVoiceBlocks(src);
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].voiceName).toBe("主旋律");
+    expect(blocks[0].musicLines).toHaveLength(2);
+    expect(blocks[1].voiceName).toBe("低音");
+    expect(blocks[1].musicLines).toHaveLength(2);
+  });
+
+  it("V: 行 name= 属性与 clef= 属性解析", () => {
+    const src = 'X:1\nK:C\nV:1 name="主旋律" clef=treble\nC D E\nV:2 name="低音" clef=bass\nz z G,';
+    const { blocks } = splitVoiceBlocks(src);
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].voiceName).toBe("主旋律");
+    expect(blocks[0].voiceAttrs.clef).toBe("treble");
+    expect(blocks[1].voiceAttrs.clef).toBe("bass");
   });
 
   it("注释行被忽略", () => {
