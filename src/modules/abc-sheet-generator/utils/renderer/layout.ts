@@ -168,8 +168,22 @@ function beatUnitForMeter(tune: Tune): number {
   return 4 / den;
 }
 
+// 把歌词行分组：续接行（w+:）并入前一条歌词线——一行谱正好一行歌词，
+// 字按音符位置连续排满；非续接行（w:，同旋律多段）自成一条线。
+function groupLyricLines(voice: Voice): { verse: number; syllables: Voice["lyrics"][number]["syllables"] }[] {
+  const lines: { verse: number; syllables: Voice["lyrics"][number]["syllables"] }[] = [];
+  for (const ly of voice.lyrics ?? []) {
+    if (ly.continued && lines.length > 0) {
+      lines[lines.length - 1].syllables.push(...ly.syllables);
+    } else {
+      lines.push({ verse: ly.verse, syllables: [...ly.syllables] });
+    }
+  }
+  return lines;
+}
+
 // 在一个 system 内为声部的歌词计算绘制位置
-// 规则：一行谱子一行歌词，把所有 verse 在当前 system 覆盖到的 syllables 按 noteIndex 排序拼成一行
+// 规则：一行谱一行歌词，把当前 system 覆盖到的 syllables 按 noteIndex 排序拼成一行
 function buildLyricLayouts(
   voice: Voice,
   systemNotes: LayoutNote[],
@@ -191,27 +205,26 @@ function buildLyricLayouts(
     }
   }
 
-  const allSyllables = voice.lyrics
-    .flatMap((ly) => ly.syllables)
-    .filter((syl) => systemVoiceIndexes.has(syl.noteIndex) && noteXMap.has(syl.noteIndex))
-    .map((syl) => ({
-      x: noteXMap.get(syl.noteIndex)!,
-      text: syl.text,
-      extension: syl.extension,
-      noteIndex: syl.noteIndex,
-    }))
-    .sort((a, b) => a.noteIndex - b.noteIndex);
-
-  if (allSyllables.length === 0) return [];
-
-  // 一行谱子一行歌词，位置：五线最底线下 3.2s（避开符干向下延伸）
-  return [
-    {
-      verse: 0,
-      syllables: allSyllables,
-      y: staffTop + 4 * s + 3.2 * s,
-    },
-  ];
+  const layouts: LyricLayout[] = [];
+  groupLyricLines(voice).forEach((line, i) => {
+    const syllables = line.syllables
+      .filter((syl) => systemVoiceIndexes.has(syl.noteIndex) && noteXMap.has(syl.noteIndex))
+      .map((syl) => ({
+        x: noteXMap.get(syl.noteIndex)!,
+        text: syl.text,
+        extension: syl.extension,
+        noteIndex: syl.noteIndex,
+      }))
+      .sort((a, b) => a.noteIndex - b.noteIndex);
+    if (syllables.length > 0) {
+      layouts.push({
+        verse: line.verse,
+        syllables,
+        y: staffTop + 4 * s + (3.2 + i * 2.6) * s,
+      });
+    }
+  });
+  return layouts;
 }
 
 // —— 核心：layoutSingleVoice ——
@@ -423,9 +436,11 @@ export function layoutSingleVoice(
     const topExtra = Math.max(3.0 * s, -minRel + 1.1 * s);
     let bottomExtra = Math.max(2.0 * s, maxRel - 4 * s + 1.1 * s);
 
-    const hasLyrics = (voice.lyrics?.length ?? 0) > 0;
-    if (hasLyrics) {
-      bottomExtra = Math.max(bottomExtra, 5.0 * s);
+    // 预留高度按「歌词线」条数算（续接行合并后只占一条线，不按 verse 行数）
+    const lyricLineCount = groupLyricLines(voice).length;
+    if (lyricLineCount > 0) {
+      // 首行 5.0s 起，每多一条线下移 2.6s（与 buildLyricLayouts 的行距一致）
+      bottomExtra = Math.max(bottomExtra, 5.0 * s + (lyricLineCount - 1) * 2.6 * s);
     }
 
     const staffTop = yCursor + topExtra;

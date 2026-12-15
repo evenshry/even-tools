@@ -1,6 +1,6 @@
 // AbcEditorPanel — 模式路由器（三种模式 + 共享错误 Alert + 统计）
 import React, { useRef } from "react";
-import { Alert, Card, Descriptions, Segmented, Tag } from "antd";
+import { Alert, Card, Segmented } from "antd";
 import type { ParseIssue, Tune } from "@/modules/abc-sheet-generator/types";
 import type { ScoreTemplate } from "@/modules/abc-sheet-generator/data/templates";
 import CodeModePanel from "./CodeModePanel";
@@ -109,16 +109,33 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
       size="small"
       className="abc-panel abc-editor"
       title={
-        <Segmented<Mode>
-          size="middle"
-          value={mode}
-          onChange={(v) => onModeChange(v as Mode)}
-          options={[
-            { label: "🎼 可视化", value: "inline" },
-            { label: "⏱ Timeline", value: "timeline" },
-            { label: "</> 代码", value: "code" },
-          ]}
-        />
+        <div className="abc-editor__header">
+          <Segmented<Mode>
+            size="middle"
+            value={mode}
+            onChange={(v) => onModeChange(v as Mode)}
+            options={[
+              { label: "🎼 可视化", value: "inline" },
+              { label: "⏱ Timeline", value: "timeline" },
+              { label: "</> 代码", value: "code" },
+            ]}
+          />
+          {/* 模板选择：三种模式共用，紧跟模式切换居左（原先只在代码模式里有） */}
+          <div className="abc-editor__template">
+            <span className="abc-editor__template-label">模板：</span>
+            <select
+              className="abc-editor__template-select"
+              value={templateId}
+              onChange={(e) => onTemplateChange(e.target.value)}
+            >
+              {templates.map((t) => (
+                <option key={t.id} value={t.id} title={t.description}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       }
     >
       {/* —— 共享：错误 + 警告 —— */}
@@ -188,10 +205,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
       {mode === "code" && (
         <CodeModePanel
           value={value}
-          templateId={templateId}
-          templates={templates}
           onChange={onChange}
-          onTemplateChange={onTemplateChange}
           onImport={onImport}
           onDownload={onDownload}
           onCopy={onCopy}
@@ -201,21 +215,33 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
         />
       )}
 
-      {/* —— 共享：统计 —— */}
-      <Descriptions
-        className="abc-editor__stats"
-        size="small"
-        column={2}
-        colon={false}
-        items={[
-          { key: "key", label: "调号", children: <Tag color="red">{tune.key.label}</Tag> },
-          { key: "meter", label: "拍号", children: <Tag>{tune.meterLabel}</Tag> },
-          { key: "tempo", label: "速度", children: `${tune.tempo} BPM` },
-          { key: "duration", label: "时长", children: formatDuration(tune.totalQuarters, tune.tempo) },
-          { key: "measures", label: "小节", children: `${tune.measures.length} 小节` },
-          { key: "notes", label: "音符", children: `${noteCount} 个` },
-        ]}
-      />
+      {/* —— 共享：统计（紧凑单行 chips，放不下自动换行）—— */}
+      <div className="abc-editor__stats">
+        <span className="abc-editor__stat">
+          <span className="abc-editor__stat-label">调号</span>
+          <span className="abc-editor__stat-value">{tune.key.label}</span>
+        </span>
+        <span className="abc-editor__stat">
+          <span className="abc-editor__stat-label">拍号</span>
+          <span className="abc-editor__stat-value">{tune.meterLabel}</span>
+        </span>
+        <span className="abc-editor__stat">
+          <span className="abc-editor__stat-label">速度</span>
+          <span className="abc-editor__stat-value">{tune.tempo} BPM</span>
+        </span>
+        <span className="abc-editor__stat">
+          <span className="abc-editor__stat-label">时长</span>
+          <span className="abc-editor__stat-value">{formatDuration(tune.totalQuarters, tune.tempo)}</span>
+        </span>
+        <span className="abc-editor__stat">
+          <span className="abc-editor__stat-label">小节</span>
+          <span className="abc-editor__stat-value">{tune.measures.length}</span>
+        </span>
+        <span className="abc-editor__stat">
+          <span className="abc-editor__stat-label">音符</span>
+          <span className="abc-editor__stat-value">{noteCount}</span>
+        </span>
+      </div>
     </Card>
   );
 };

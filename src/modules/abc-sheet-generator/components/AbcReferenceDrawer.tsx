@@ -10,8 +10,19 @@ interface Props {
 const { Paragraph, Text } = Typography;
 
 // AntD v6 没 Typography.Code，用 <code> 元素 + antd 原生样式
+// 颜色走设计 token（var(--et-*)），暗黑主题下自动切换，不能硬编码亮色
 const Code: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <code style={{ background: "#f0f0f0", padding: "1px 6px", borderRadius: 3, fontSize: 12, fontFamily: "monospace" }}>
+  <code
+    style={{
+      background: "var(--et-bg-subtle)",
+      border: "1px solid var(--et-border)",
+      color: "var(--et-ink-2)",
+      padding: "1px 6px",
+      borderRadius: 3,
+      fontSize: 12,
+      fontFamily: "monospace",
+    }}
+  >
     {children}
   </code>
 );
@@ -208,14 +219,24 @@ const AbcReferenceDrawer: React.FC<Props> = ({ open, onClose }) => {
         每个声部用 <Code>V:编号</Code> 开头，下面一行是这个声部的音乐。
         不同声部可以同时写同一个旋律（卡农效果），也可以各写各的。
       </Paragraph>
-      <pre style={{ background: "#f5f5f5", padding: 12, borderRadius: 6, overflow: "auto", fontSize: 13 }}>
+      <pre
+        style={{
+          background: "var(--et-bg-subtle)",
+          border: "1px solid var(--et-border)",
+          color: "var(--et-ink-2)",
+          padding: 12,
+          borderRadius: 6,
+          overflow: "auto",
+          fontSize: 13,
+        }}
+      >
         {multiVoice}
       </pre>
 
       <Divider />
       <Space direction="vertical" size={4} style={{ fontSize: 13 }}>
         <Text type="secondary">💡 小贴士：</Text>
-        <ul style={{ margin: 0, paddingLeft: 20, color: "#888" }}>
+        <ul style={{ margin: 0, paddingLeft: 20, color: "var(--et-ink-3)" }}>
           <li>写好头字段再写音符，大部分 parser 错误来自缺失 X:/K:</li>
           <li>每一行音符结束可以写 | 或换行，两者都合法</li>
           <li>和弦标记 "C" 总是加在你想让它出现的那个音符前面</li>

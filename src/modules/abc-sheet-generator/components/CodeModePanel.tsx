@@ -9,14 +9,10 @@ import {
   BookOutlined,
 } from "@ant-design/icons";
 import AbcReferenceDrawer from "./AbcReferenceDrawer";
-import type { ScoreTemplate } from "@/modules/abc-sheet-generator/data/templates";
 
 interface Props {
   value: string;
-  templateId: string | undefined;
-  templates: ScoreTemplate[];
   onChange: (value: string) => void;
-  onTemplateChange: (id: string) => void;
   onImport: (file: File) => void;
   onDownload: () => void;
   onCopy: () => void;
@@ -27,10 +23,7 @@ interface Props {
 
 const CodeModePanel: React.FC<Props> = ({
   value,
-  templateId,
-  templates,
   onChange,
-  onTemplateChange,
   onImport,
   onDownload,
   onCopy,
@@ -73,18 +66,6 @@ const CodeModePanel: React.FC<Props> = ({
           />
         </Space>
         <div className="abc-code-mode__template-line">
-          <span className="abc-code-mode__template-label">模板：</span>
-          <select
-            className="abc-code-mode__template-select"
-            value={templateId}
-            onChange={(e) => onTemplateChange(e.target.value)}
-          >
-            {templates.map((t) => (
-              <option key={t.id} value={t.id} title={t.description}>
-                {t.name}
-              </option>
-            ))}
-          </select>
           <Button size="small" icon={<BookOutlined />} onClick={() => setRefOpen(true)}>
             参考卡
           </Button>

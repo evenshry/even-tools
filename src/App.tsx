@@ -1,5 +1,5 @@
 import { RouterProvider } from "react-router-dom";
-import { ConfigProvider, theme as antdTheme } from "antd";
+import { App as AntApp, ConfigProvider, theme as antdTheme } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { router } from "@/router";
 import { useThemeStore } from "@/store/useThemeStore";
@@ -23,7 +23,9 @@ function App() {
           mode === "dark" ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
       }}
     >
-      <RouterProvider router={router} />
+      <AntApp>
+        <RouterProvider router={router} />
+      </AntApp>
     </ConfigProvider>
   );
 }

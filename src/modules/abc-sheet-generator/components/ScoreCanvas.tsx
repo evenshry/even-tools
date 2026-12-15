@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Card, Divider, Slider, Space, Switch, Tooltip, message, Select, Row, Col, Checkbox, Tag } from "antd";
+import { App, Button, Card, Divider, Slider, Space, Switch, Tooltip, Select, Row, Col, Checkbox, Tag } from "antd";
 import {
   CopyOutlined,
   DownloadOutlined,
@@ -92,6 +92,7 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   onNoteClick,
   onContextMenu,
 }) => {
+  const { message: msg } = App.useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hitsRef = useRef<NoteHit[]>([]);
   const layoutRef = useRef<import("@/modules/abc-sheet-generator/utils/renderer/layout").ScoreLayout | null>(null);
@@ -151,24 +152,24 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    message.success("已导出 SVG 矢量图");
+    msg.success("已导出 SVG 矢量图");
   };
 
   const handleDownloadMid = () => {
     downloadMidi(tune, fileBaseName, { bpm });
-    message.success("已导出 MIDI");
+    msg.success("已导出 MIDI");
   };
 
   const handleDownloadXml = () => {
     downloadMusicXml(tune, fileBaseName);
-    message.success("已导出 MusicXML");
+    msg.success("已导出 MusicXML");
   };
 
   const handleDownload = () => {
     const canvas = buildExportCanvas();
     canvas.toBlob((blob) => {
       if (!blob) {
-        message.error("导出失败，请稍后重试");
+        msg.error("导出失败，请稍后重试");
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -179,13 +180,13 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      message.success("已导出 PNG 图片");
+      msg.success("已导出 PNG 图片");
     }, "image/png");
   };
 
   const handleCopyImage = () => {
     if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
-      message.warning("当前浏览器不支持复制图片，请改用导出 PNG");
+      msg.warning("当前浏览器不支持复制图片，请改用导出 PNG");
       return;
     }
     const canvas = buildExportCanvas();
@@ -193,9 +194,9 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
       if (!blob) return;
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        message.success("已复制曲谱图片到剪贴板");
+        msg.success("已复制曲谱图片到剪贴板");
       } catch {
-        message.error("复制失败，请检查剪贴板权限");
+        msg.error("复制失败，请检查剪贴板权限");
       }
     }, "image/png");
   };
@@ -205,7 +206,7 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
     const url = canvas.toDataURL("image/png");
     const win = window.open("", "_blank");
     if (!win) {
-      message.error("浏览器拦截了新窗口，请允许弹窗后重试");
+      msg.error("浏览器拦截了新窗口，请允许弹窗后重试");
       return;
     }
     win.document.title = fileBaseName;

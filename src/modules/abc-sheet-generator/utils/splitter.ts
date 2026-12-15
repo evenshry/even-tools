@@ -6,7 +6,8 @@
 export interface VoiceBlock {
   headerLines: { field: string; value: string; lineNo: number }[];
   musicLines: { text: string; lineNo: number }[];
-  lyricLines: { text: string; lineNo: number }[];
+  /** continued: w+: 续接行（接着上一行歌词的音符继续绑定，用于整首歌词逐句铺满） */
+  lyricLines: { text: string; lineNo: number; continued?: boolean }[];
   voiceName: string;
   voiceShort: string;
   /** V: 行上的属性（clef=、name= 等），供 voiceParser 做声部级覆盖 */
@@ -93,11 +94,13 @@ export function splitVoiceBlocks(source: string): SplitResult {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith("%")) continue;
 
-    const headerMatch = /^([A-Za-z]):([\s\S]*)$/.exec(trimmed);
+    // w+: 是续接歌词行（continued）：w: 每行都从头绑定（同旋律多段），w+: 接着上一行继续
+    const headerMatch = /^([A-Za-z])(\+?):([\s\S]*)$/.exec(trimmed);
 
     if (headerMatch) {
       const field = headerMatch[1].toUpperCase();
-      const value = headerMatch[2].trim();
+      const lyricContinued = headerMatch[2] === "+";
+      const value = headerMatch[3].trim();
 
       if (field === "V") {
         const { id, name, attrs } = parseVoiceLine(value);
@@ -121,9 +124,13 @@ export function splitVoiceBlocks(source: string): SplitResult {
         continue;
       }
 
-      if (field === "W" || field === "w") {
+      if (field === "W") {
         // 必须归属到一个声部块
-        ensureDefaultBlock().lyricLines.push({ text: value, lineNo });
+        ensureDefaultBlock().lyricLines.push({
+          text: value,
+          lineNo,
+          ...(lyricContinued ? { continued: true } : {}),
+        });
         continue;
       }
 

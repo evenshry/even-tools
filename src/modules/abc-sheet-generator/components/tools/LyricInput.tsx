@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { Button, Input, Segmented, Space, Tag } from "antd";
 import { dispatchUpdateAbc } from "@/modules/abc-sheet-generator/store/tuneStore";
+import { CJK_RE, splitLyricUnits } from "@/modules/abc-sheet-generator/utils/voiceParser";
 import { useActiveVoice, useActiveMeasures } from "./shared";
 import { abcStringify } from "@/modules/abc-sheet-generator/utils/abcStringify";
 import type { Tune, VoiceLyric, LyricSyllable } from "@/modules/abc-sheet-generator/types";
@@ -38,6 +39,8 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
     } else {
       const newVerse: VoiceLyric = {
         verse: insertMode === "append" ? existing.length + 1 : 1,
+        // 追加 = 续接铺满（w+:）：接着已有歌词最后一个音符继续绑定，整首歌词逐句铺满全曲
+        continued: insertMode === "append" ? true : undefined,
         syllables: parseSyllables(trimmed),
         raw: trimmed,
       };
@@ -90,7 +93,7 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
           value={insertMode}
           options={[
             { label: "替换当前歌词", value: "replace-all" },
-            { label: "追加 verse", value: "append" },
+            { label: "追加歌词（续接铺满）", value: "append" },
           ]}
           onChange={(v) => setInsertMode(v as "append" | "replace-all")}
         />
@@ -99,7 +102,7 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
       <Input.TextArea
         size="small"
         rows={3}
-        placeholder={"闪-烁 的 星 挂 在 天 空\n（每个空格/连字符分隔一个音节）"}
+        placeholder={"一闪一闪亮晶晶满天都是小星星\n（一字对一音；无字的音符用 - 占位，连续两个 - 表示连续两音无字）"}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
@@ -135,20 +138,25 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
 };
 
 // —— 内部工具：把用户输入的歌词切成 syllables ——
-// 口径与 voiceParser 一致：空格/连字符切音节；独立的 "-" / "_" 或词尾 "_" 表示延长，
-// 延长记号归到前一个音节，不单独占一个音符。
+// 口径与 voiceParser 一字一音规则一致（复用同一拆分函数）：
+// 中文一个字对应一个音符；独立的 "-" / "_" 占一个无字音符；
+// 纯 ASCII 音节（如 "la-"）整体一个音节，尾部 "-" 为词内连字。
+// noteIndex 仅占位，真实绑定由 parseAbc 按音符顺序重排。
 function parseSyllables(input: string): LyricSyllable[] {
   const result: LyricSyllable[] = [];
   for (const chunk of input.trim().split(/\s+/).filter(Boolean)) {
-    if (chunk === "-" || chunk === "_") {
-      if (result.length > 0) result[result.length - 1].extension = true;
-      continue;
-    }
-    for (const raw of chunk.split("-").filter(Boolean)) {
-      const extension = raw.endsWith("_");
-      const word = extension ? raw.slice(0, -1) : raw;
-      if (!word && !extension) continue;
-      result.push({ text: word, extension, noteIndex: result.length });
+    for (const unit of splitLyricUnits(chunk)) {
+      if (unit === "-" || unit === "_") {
+        result.push({ text: "", extension: true, noteIndex: result.length });
+      } else if (CJK_RE.test(unit)) {
+        result.push({ text: unit, extension: false, noteIndex: result.length });
+      } else {
+        result.push({
+          text: unit.replace(/-+$/, ""),
+          extension: /-+$/.test(unit),
+          noteIndex: result.length,
+        });
+      }
     }
   }
   return result;

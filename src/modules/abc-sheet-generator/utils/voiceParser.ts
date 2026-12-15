@@ -40,6 +40,34 @@ interface PendingTuplet {
   id: number;
 }
 
+// —— 歌词一字一音 ——
+// 用户口径：一个字对应一个音符，无字的音符用 "-" 占位。
+// 含 CJK 的 token 按字拆开（"-" 每个占一个无字音符位）；
+// 纯 ASCII token（英文音节如 "la-"）保持整体，尾部 "-" 为词内连字。
+const CJK_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
+
+export { CJK_RE, splitLyricUnits };
+
+function splitLyricUnits(tok: string): string[] {
+  if (!tok) return [];
+  if (!CJK_RE.test(tok)) return [tok];
+  const units: string[] = [];
+  let buf = "";
+  for (const ch of tok) {
+    if (ch === "-" || ch === "_" || CJK_RE.test(ch)) {
+      if (buf) {
+        units.push(buf);
+        buf = "";
+      }
+      units.push(ch);
+    } else {
+      buf += ch;
+    }
+  }
+  if (buf) units.push(buf);
+  return units;
+}
+
 /** 解析单个声部块，返回 Voice */
 export function parseSingleVoice(
   block: VoiceBlock,
@@ -485,14 +513,25 @@ export function parseSingleVoice(
   // —— 处理歌词 ——
   const lyrics: VoiceLyric[] = [];
   for (let verseIdx = 0; verseIdx < block.lyricLines.length; verseIdx++) {
-    // 每个 verse 都从第一个音符开始绑定：ABC 里连续的 w: 行是同一段旋律的多个 verse。
+    const lyricLine = block.lyricLines[verseIdx];
+    // w: = 同旋律多段（每行都从第一个音符重新绑定，如茉莉花两段词共用旋律）；
+    // w+: = 续接行，接着上一行歌词最后一个音符继续，用于整首歌词逐句铺满全曲。
     // 旧实现把 cursor 放在循环外，第一个 verse 吃光音符后第二个 verse 音节全被截断丢弃，
     // 于是「追加 verse」永远只剩第一行。
     let lyricNoteCursor = 0;
-    const lyricLine = block.lyricLines[verseIdx];
+    if (lyricLine.continued && lyrics.length > 0) {
+      const prev = lyrics[lyrics.length - 1];
+      const lastIdx = prev.syllables.length > 0
+        ? prev.syllables[prev.syllables.length - 1].noteIndex
+        : -1;
+      lyricNoteCursor = lastIdx + 1;
+    }
     const text = lyricLine.text;
     const syllables: LyricSyllable[] = [];
     const tokens = text.split(/\s+/).filter((tok) => tok.length > 0);
+    // 防御：歌词行误挂的小节线记号（|] :| || 等）不是音节，跳过。
+    // 真实歌词不会是纯 |][ : 标点；不跳过会多占一个音符位触发"音节数超过音符数"截断。
+    const musicTokens = tokens.filter((tok) => !/^[|:\][\s.]+$/.test(tok));
 
     const nextNonRestIdx = (fromIdx: number): number => {
       for (let idx = fromIdx; idx < notes.length; idx++) {
@@ -501,27 +540,31 @@ export function parseSingleVoice(
       return -1;
     };
 
-    for (const tok of tokens) {
-      if (tok === "-" || tok === "_") {
-        if (syllables.length > 0) {
-          syllables[syllables.length - 1].extension = true;
+    for (const tok of musicTokens) {
+      for (const unit of splitLyricUnits(tok)) {
+        const targetIdx = nextNonRestIdx(lyricNoteCursor);
+        if (targetIdx < 0) {
+          if (!warnedLyrics) {
+            addIssue(lyricLine.lineNo, "歌词音节数超过可用音符数，已截断", "warning");
+            warnedLyrics = true;
+          }
+          break;
         }
-        continue;
-      }
-      const targetIdx = nextNonRestIdx(lyricNoteCursor);
-      if (targetIdx < 0) {
-        if (!warnedLyrics) {
-          addIssue(lyricLine.lineNo, "歌词音节数超过可用音符数，已截断", "warning");
-          warnedLyrics = true;
+        if (unit === "-" || unit === "_") {
+          // 无字音符占位：绑定一个音符但不显示文字（渲染端画延音横线）
+          syllables.push({ text: "", extension: true, noteIndex: targetIdx });
+        } else if (CJK_RE.test(unit)) {
+          syllables.push({ text: unit, extension: false, noteIndex: targetIdx });
+        } else {
+          // 纯 ASCII 音节：尾部 "-" 表示词内连字（hyphenation）
+          syllables.push({
+            text: unit.replace(/-+$/, ""),
+            extension: /-+$/.test(unit),
+            noteIndex: targetIdx,
+          });
         }
-        break;
+        lyricNoteCursor = targetIdx + 1;
       }
-      syllables.push({
-        text: tok.replace(/-/g, "").replace(/_/g, ""),
-        extension: tok.endsWith("-") || tok.endsWith("_"),
-        noteIndex: targetIdx,
-      });
-      lyricNoteCursor = targetIdx + 1;
     }
 
     if (syllables.length > 0) {
@@ -529,6 +572,7 @@ export function parseSingleVoice(
         verse: verseIdx + 1,
         syllables,
         raw: text,
+        ...(lyricLine.continued ? { continued: true } : {}),
       });
     }
   }

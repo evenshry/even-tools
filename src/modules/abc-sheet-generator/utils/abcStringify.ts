@@ -191,19 +191,27 @@ function voiceToMusicLines(
 }
 
 /** 编码歌词：w: 音节行，每个 verse 一行
- * 输出约定：每个音节独立 token，带延长记号的音节后跟独立的 "-" 标记。
- * 这样与 parser 的绑定语义严格一致（token "词-" 与 "词 -" 绑定同一音符、同样的 ext 标记），保证往返稳定。
+ * 输出约定（与 voiceParser 一字一音口径严格一致，保证往返稳定）：
+ * - 有字无连字 → 独立 token（中文字符本身就是一个 token）
+ * - 词内连字（ASCII 尾 "-"，如 "la-"）→ token 自带尾部 "-"
+ * - 无字占位（text 为空，用户输入 "-"）→ 独立 "-"
  */
 function voiceToLyricLines(voice: Voice): string[] {
   const lines: string[] = [];
   for (const ly of voice.lyrics) {
     const parts: string[] = [];
     for (const syl of ly.syllables) {
-      parts.push(syl.text);
-      if (syl.extension) parts.push("-");
+      if (!syl.text) {
+        parts.push("-");
+      } else if (syl.extension) {
+        parts.push(`${syl.text}-`);
+      } else {
+        parts.push(syl.text);
+      }
     }
     if (parts.length > 0) {
-      lines.push(`w:${parts.join(" ")}`);
+      // w: = 同旋律多段（从头绑定）；w+: = 续接行（接着上一行的音符继续）
+      lines.push(`${ly.continued ? "w+" : "w"}:${parts.join(" ")}`);
     }
   }
   return lines;

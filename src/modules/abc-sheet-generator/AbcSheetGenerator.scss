@@ -88,20 +88,29 @@
 
   &__stats {
     margin-top: 12px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
 
-    .ant-descriptions-item-label {
-      color: var(--et-ink-2);
-      font-size: 12px;
-      margin-right: 6px;
-    }
+  &__stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: nowrap;
+  }
 
-    .ant-descriptions-item-content {
-      font-size: 12px;
-    }
+  &__stat-label {
+    color: var(--et-ink-3);
+  }
 
-    .ant-tag {
-      margin-inline-end: 0;
-    }
+  &__stat-value {
+    color: var(--et-ink);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
   }
 }
 
@@ -258,7 +267,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 6px 0 8px;
-    border-bottom: 1px solid var(--et-border-subtle, #f0f0f0);
+    border-bottom: 1px solid var(--et-border);
     margin-bottom: 4px;
   }
 
@@ -289,10 +298,10 @@
     justify-content: space-between;
     font-size: 12px;
     font-weight: 600;
-    color: var(--et-text-subtle, #555);
+    color: var(--et-ink-2);
     padding: 0 0 4px;
     margin-bottom: 2px;
-    border-bottom: 1px dashed var(--et-border-subtle, #eee);
+    border-bottom: 1px dashed var(--et-border);
     letter-spacing: 0.02em;
   }
 
@@ -317,7 +326,7 @@
     padding-bottom: 1px;
     > label {
       font-size: 11px;
-      color: var(--et-text-subtle, #888);
+      color: var(--et-ink-2);
     }
   }
 }
@@ -353,18 +362,29 @@
     align-items: center;
     gap: 12px;
     padding: 8px 0;
-    border-bottom: 1px solid var(--et-border-subtle, #f0f0f0);
+    border-bottom: 1px solid var(--et-border);
     margin-bottom: 10px;
     flex-wrap: wrap;
   }
 
-  &__hint {
+  &__info {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    text-align: center;
+    border-radius: 50%;
     font-size: 11px;
-    color: #d46b08;
-    background: #fffbe6;
-    border: 1px solid #ffe58f;
-    padding: 3px 8px;
-    border-radius: 12px;
+    color: var(--et-ink-3);
+    background: var(--et-bg-subtle);
+    border: 1px solid var(--et-border);
+    cursor: help;
+    user-select: none;
+
+    &:hover {
+      color: var(--et-ink);
+      border-color: var(--et-ink-3);
+    }
   }
 
   &__fields {
@@ -381,16 +401,17 @@
 
     label {
       font-size: 11px;
-      color: #999;
+      color: var(--et-ink-3);
       white-space: nowrap;
     }
 
     input, select {
       padding: 4px 8px;
-      border: 1px solid #ddd;
+      border: 1px solid var(--et-border);
       border-radius: 4px;
       font-size: 13px;
-      background: #fff;
+      color: var(--et-ink);
+      background: var(--et-bg-card);
     }
 
     input[type="number"] {
@@ -399,7 +420,7 @@
 
     .abc-inline-mode__unit {
       font-size: 11px;
-      color: #999;
+      color: var(--et-ink-3);
     }
   }
 
@@ -411,8 +432,8 @@
 }
 
 .abc-float-toggle {
-  border: 1px solid #ddd;
-  background: #fff;
+  border: 1px solid var(--et-border);
+  background: var(--et-bg-card);
   padding: 5px 10px;
   border-radius: 4px;
   font-size: 12px;
@@ -426,10 +447,10 @@
 // --- 浮动工具（共用） ---
 .abc-float-tool {
   position: fixed;
-  background: #fff;
+  background: var(--et-bg-card);
   border-radius: 8px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, .15);
-  border: 1px solid #eee;
+  border: 1px solid var(--et-border);
   padding: 8px 10px;
   z-index: 50;
   min-width: 180px;
@@ -440,7 +461,7 @@
     align-items: center;
     font-size: 11px;
     font-weight: 600;
-    color: #888;
+    color: var(--et-ink-2);
     text-transform: uppercase;
     letter-spacing: .05em;
     margin-bottom: 6px;
@@ -450,7 +471,7 @@
     border: none;
     background: transparent;
     font-size: 16px;
-    color: #bbb;
+    color: var(--et-ink-3);
     cursor: pointer;
     line-height: 1;
 
@@ -466,19 +487,19 @@
 }
 
 .abc-float-btn {
-  border: 1px solid #e0e0e0;
-  background: #fff;
+  border: 1px solid var(--et-border);
+  background: var(--et-bg-card);
   border-radius: 4px;
   padding: 4px 8px;
   font-size: 13px;
   font-family: serif;
   cursor: pointer;
 
-  &:hover { background: #e6f4ff; border-color: #1677ff; }
+  &:hover { background: var(--et-info-soft); border-color: #1677ff; }
 }
 
 .abc-float-lyric {
-  border: 1px solid #ddd;
+  border: 1px solid var(--et-border);
   border-radius: 4px;
   padding: 6px;
   font-size: 13px;
@@ -493,10 +514,10 @@
   position: fixed;
   bottom: 70px;
   right: 20px;
-  background: #fff;
+  background: var(--et-bg-card);
   border-radius: 8px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, .15);
-  border: 1px solid #eee;
+  border: 1px solid var(--et-border);
   padding: 8px;
   z-index: 50;
 
@@ -505,7 +526,7 @@
     justify-content: space-between;
     font-size: 11px;
     font-weight: 600;
-    color: #888;
+    color: var(--et-ink-2);
     margin-bottom: 6px;
   }
 
@@ -519,17 +540,17 @@
   &-key {
     width: 20px;
     height: 50px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--et-border-strong);
     border-radius: 0 0 3px 3px;
     display: flex;
     align-items: flex-end;
     justify-content: center;
     font-size: 10px;
-    color: #999;
+    color: var(--et-ink-3);
     cursor: pointer;
     padding-bottom: 4px;
 
-    &:hover { background: #e6f4ff; }
+    &:hover { background: var(--et-info-soft); }
   }
 }
 
@@ -561,11 +582,11 @@
 
   &__palette {
     width: 220px;
-    border-right: 1px solid var(--et-border-subtle, #eee);
+    border-right: 1px solid var(--et-border);
     padding: 10px;
     overflow-y: auto;
     flex-shrink: 0;
-    background: #fafafa;
+    background: var(--et-bg-subtle);
   }
 
   &__center {
@@ -577,8 +598,8 @@
 
   &__inspector {
     width: 280px;
-    border-left: 1px solid var(--et-border-subtle, #eee);
-    background: #fafafa;
+    border-left: 1px solid var(--et-border);
+    background: var(--et-bg-subtle);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -587,9 +608,9 @@
 
   &__topbar {
     padding: 8px 12px;
-    border-bottom: 1px solid var(--et-border-subtle, #eee);
+    border-bottom: 1px solid var(--et-border);
     font-size: 12px;
-    color: #666;
+    color: var(--et-ink-2);
   }
 
   &__scroll {
@@ -602,7 +623,7 @@
 .abc-tl-info {
   font-family: ui-monospace, monospace;
   font-size: 11px;
-  color: #888;
+  color: var(--et-ink-2);
 }
 
 .abc-tl-sec {
@@ -610,7 +631,7 @@
 
   &__title {
     font-size: 11px;
-    color: #999;
+    color: var(--et-ink-3);
     margin-bottom: 6px;
     text-transform: uppercase;
     letter-spacing: .06em;
@@ -626,15 +647,15 @@
 }
 
 .abc-tl-note-btn {
-  border: 1px solid #e0e0e0;
-  background: #fff;
+  border: 1px solid var(--et-border);
+  background: var(--et-bg-card);
   border-radius: 3px;
   padding: 6px 0;
   font-size: 14px;
   font-family: serif;
   cursor: pointer;
 
-  &:hover { background: #e6f4ff; border-color: #1677ff; }
+  &:hover { background: var(--et-info-soft); border-color: #1677ff; }
 }
 
 .abc-tl-dur-row {
@@ -645,8 +666,8 @@
 
 .abc-tl-dur-btn {
   flex: 1;
-  border: 1px solid #ddd;
-  background: #fff;
+  border: 1px solid var(--et-border);
+  background: var(--et-bg-card);
   padding: 4px;
   border-radius: 3px;
   font-size: 11px;
@@ -663,15 +684,15 @@
 }
 
 .abc-tl-chord-btn {
-  border: 1px solid #e0e0e0;
-  background: #fff;
+  border: 1px solid var(--et-border);
+  background: var(--et-bg-card);
   border-radius: 3px;
   padding: 2px 5px;
   font-size: 11px;
   font-family: serif;
   cursor: pointer;
 
-  &:hover { background: #e6f4ff; border-color: #1677ff; }
+  &:hover { background: var(--et-info-soft); border-color: #1677ff; }
 }
 
 .abc-tl-voices {
@@ -682,13 +703,13 @@
 
 .abc-tl-voice-row {
   padding: 5px 8px;
-  background: #fff;
+  background: var(--et-bg-card);
   border-radius: 3px;
   font-size: 12px;
   cursor: pointer;
 
-  &.active { background: #e6f4ff; color: #1677ff; font-weight: 600; }
-  &:hover:not(.active) { background: #f5f5f5; }
+  &.active { background: var(--et-info-soft); color: #1677ff; font-weight: 600; }
+  &:hover:not(.active) { background: var(--et-bg-subtle); }
 }
 
 // Timeline track + measures
@@ -702,10 +723,10 @@
   gap: 8px;
   margin-bottom: 4px;
   font-size: 12px;
-  color: #666;
+  color: var(--et-ink-2);
 
-  &-v { font-weight: 600; color: #333; }
-  &-info { font-size: 11px; color: #aaa; }
+  &-v { font-weight: 600; color: var(--et-ink); }
+  &-info { font-size: 11px; color: var(--et-ink-3); }
 }
 
 .abc-tl-measures {
@@ -718,19 +739,19 @@
 .abc-tl-measure {
   min-width: 100px;
   height: 70px;
-  border: 1px solid #d8d8d8;
+  border: 1px solid var(--et-border);
   border-radius: 4px;
   padding: 5px 7px;
   position: relative;
   cursor: pointer;
-  background: #fff;
+  background: var(--et-bg-card);
   transition: all .15s;
 
-  &:hover { border-color: #1677ff; background: #fafbff; }
+  &:hover { border-color: #1677ff; background: var(--et-bg-subtle); }
 
   &.selected {
     border-color: #1677ff;
-    background: #e6f4ff;
+    background: var(--et-info-soft);
     box-shadow: 0 0 0 2px rgba(22, 119, 255, .2);
   }
 }
@@ -740,7 +761,7 @@
   top: 1px;
   right: 4px;
   font-size: 9px;
-  color: #bbb;
+  color: var(--et-ink-3);
 }
 
 .abc-tl-chord-sym {
@@ -754,7 +775,7 @@
 .abc-tl-notes-row {
   font-family: serif;
   font-size: 17px;
-  color: #c00;
+  color: var(--et-ink);
   display: flex;
   gap: 4px;
   align-items: flex-end;
@@ -767,16 +788,16 @@
   border-radius: 2px;
 
   &.selected { background: #1677ff; color: #fff; }
-  &:hover:not(.selected) { background: #f5f5f5; }
+  &:hover:not(.selected) { background: var(--et-bg-subtle); }
 }
 
 // Inspector
 .abc-tl-ins-title {
   padding: 10px 14px;
-  border-bottom: 1px solid var(--et-border-subtle, #eee);
+  border-bottom: 1px solid var(--et-border);
   font-size: 13px;
   font-weight: 600;
-  color: #333;
+  color: var(--et-ink);
 }
 
 .abc-tl-ins-body {
@@ -787,7 +808,7 @@
 .abc-tl-ins-sec {
   font-size: 11px;
   font-weight: 600;
-  color: #999;
+  color: var(--et-ink-3);
   text-transform: uppercase;
   letter-spacing: .06em;
   margin: 12px 0 6px;
@@ -801,22 +822,22 @@
   label {
     display: block;
     font-size: 11px;
-    color: #888;
+    color: var(--et-ink-2);
     margin-bottom: 2px;
   }
 
   input, select {
     width: 100%;
     padding: 4px 7px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--et-border);
     border-radius: 4px;
     font-size: 12px;
-    background: #fff;
+    background: var(--et-bg-card);
   }
 }
 
 .abc-tl-note-list {
-  border: 1px solid #eee;
+  border: 1px solid var(--et-border);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -825,23 +846,48 @@
   display: flex;
   align-items: center;
   padding: 5px 8px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--et-border);
   font-size: 12px;
   gap: 6px;
 
   &:last-child { border-bottom: none; }
 
-  &-idx { width: 22px; color: #aaa; font-size: 10px; }
-  &-name { font-family: serif; font-size: 14px; color: #c00; width: 30px; }
-  &-dur { flex: 1; color: #666; font-size: 11px; }
-  &-chk { font-size: 10px; color: #999; display: flex; gap: 4px; }
+  &-idx { width: 22px; color: var(--et-ink-3); font-size: 10px; }
+  &-name { font-family: serif; font-size: 14px; color: var(--et-ink); width: 30px; }
+  &-dur { flex: 1; color: var(--et-ink-2); font-size: 11px; }
+  &-chk { font-size: 10px; color: var(--et-ink-3); display: flex; gap: 4px; }
 }
 
 .abc-tl-ins-empty {
   text-align: center;
   padding: 40px 10px;
-  color: #aaa;
+  color: var(--et-ink-3);
   font-size: 13px;
+}
+
+// 模板选择（编辑器 Card 头部，紧跟模式切换居左，三种模式共用）
+.abc-editor__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.abc-editor__template {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.abc-editor__template-label { font-size: 12px; color: var(--et-ink-2); }
+
+.abc-editor__template-select {
+  padding: 2px 6px;
+  font-size: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--et-border);
+  background: var(--et-bg-card);
+  color: var(--et-ink);
 }
 
 // Code mode
@@ -852,7 +898,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 6px 0;
-    border-bottom: 1px solid var(--et-border-subtle, #eee);
+    border-bottom: 1px solid var(--et-border);
     margin-bottom: 8px;
     flex-wrap: wrap;
   }
@@ -861,15 +907,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-
-  &__template-label { font-size: 12px; color: #888; }
-
-  &__template-select {
-    padding: 2px 6px;
-    font-size: 12px;
-    border-radius: 3px;
-    border: 1px solid #d9d9d9;
   }
 
   &__textarea {
@@ -893,10 +930,10 @@
 
 // ============ Canvas 右键菜单 ============
 .abc-context-menu {
-  background: #fff;
+  background: var(--et-bg-card);
   border-radius: 8px;
   box-shadow: 0 6px 30px rgba(0, 0, 0, .18);
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--et-border);
   padding: 6px;
   min-width: 210px;
   z-index: 10000;
@@ -905,17 +942,17 @@
   &__header {
     font-size: 11px;
     font-weight: 600;
-    color: #888;
+    color: var(--et-ink-2);
     padding: 4px 8px;
     text-transform: uppercase;
     letter-spacing: .05em;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid var(--et-border);
     margin-bottom: 4px;
   }
 
   &__section {
     font-size: 10px;
-    color: #aaa;
+    color: var(--et-ink-3);
     padding: 4px 8px 2px;
     text-transform: uppercase;
     letter-spacing: .06em;
@@ -926,11 +963,11 @@
     padding: 6px 10px;
     border-radius: 4px;
     cursor: pointer;
-    color: #333;
+    color: var(--et-ink);
     font-size: 13px;
 
-    &:hover { background: #f5f5f5; }
-    &.danger { color: #ff4d4f; &:hover { background: #fff1f0; } }
+    &:hover { background: var(--et-bg-subtle); }
+    &.danger { color: #ff4d4f; &:hover { background: var(--et-error-soft); } }
   }
 
   &__chords {
@@ -941,22 +978,22 @@
   }
 
   &__chord-btn {
-    border: 1px solid #e0e0e0;
-    background: #fff;
+    border: 1px solid var(--et-border);
+    background: var(--et-bg-card);
     border-radius: 4px;
     padding: 4px 8px;
     font-size: 12px;
     font-family: serif;
     cursor: pointer;
 
-    &:hover { background: #e6f4ff; border-color: #1677ff; color: #1677ff; }
+    &:hover { background: var(--et-info-soft); border-color: #1677ff; color: #1677ff; }
   }
 
   &__footer {
     font-size: 10px;
-    color: #bbb;
+    color: var(--et-ink-3);
     padding: 6px 10px 2px;
-    border-top: 1px solid #f5f5f5;
+    border-top: 1px solid var(--et-border);
     margin-top: 4px;
   }
 }
@@ -1063,7 +1100,7 @@
     border: 1px solid var(--et-border, #d9dde3);
     border-radius: 4px;
     background: var(--et-bg-subtle, #fff);
-    color: var(--et-ink-1, #1a1d21);
+    color: var(--et-ink);
     font-size: 12px;
     outline: none;
 

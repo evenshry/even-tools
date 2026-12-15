@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Layout, Modal, message, Tag } from "antd";
+import { App, Layout, Tag } from "antd";
 import ModuleHeader from "@/components/ModuleHeader";
 import AbcEditorPanel from "@/modules/abc-sheet-generator/components/AbcEditorPanel";
 import RenderSettingsPanel from "@/modules/abc-sheet-generator/components/RenderSettingsPanel";
@@ -19,6 +19,8 @@ import "@/modules/abc-sheet-generator/AbcSheetGenerator.scss";
 const { Content } = Layout;
 
 const AbcSheetGenerator = () => {
+  // 带主题的 message/modal 实例（静态方法不吃暗黑算法）
+  const { modal, message: msg } = App.useApp();
   // —— 从 zustand store 读取状态 ——
   const abcText = useTuneStore((s) => s.abcText);
   const tune = useTuneStore((s) => s.tune);
@@ -134,11 +136,11 @@ const AbcSheetGenerator = () => {
   const handleShare = useCallback(() => {
     const url = buildShareUrl(abcText);
     if (url.length > 8000) {
-      message.warning("曲谱内容较长，分享链接可能被部分聊天工具截断；建议改用「下载 .abc」分享文件", 4);
+      msg.warning("曲谱内容较长，分享链接可能被部分聊天工具截断；建议改用「下载 .abc」分享文件", 4);
     }
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(
-        () => message.success("分享链接已复制到剪贴板"),
+        () => msg.success("分享链接已复制到剪贴板"),
         () => {
           window.prompt("复制下面的链接分享曲谱：", url);
         },
@@ -208,7 +210,7 @@ const AbcSheetGenerator = () => {
       stopPlayback();
       updateAbc(shared);
       clearShareParam();
-      message.success("已从分享链接恢复曲谱");
+      msg.success("已从分享链接恢复曲谱");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -222,7 +224,7 @@ const AbcSheetGenerator = () => {
         discard();
         return;
       }
-      Modal.confirm({
+      modal.confirm({
         title: "发现未保存的草稿",
         content: (
           <>
@@ -281,7 +283,7 @@ const AbcSheetGenerator = () => {
       const t = tuneRef.current;
       const hasNotes = t.voices.some((v) => v.notes.some((n) => !n.isRest && n.pitches.length > 0));
       if (!hasNotes) {
-        message.warning("当前曲谱没有可播放的音符");
+        msg.warning("当前曲谱没有可播放的音符");
         return;
       }
       const player = getPlayer();
@@ -376,7 +378,7 @@ const AbcSheetGenerator = () => {
       doLoad();
       return;
     }
-    Modal.confirm({
+    modal.confirm({
       title: "切换模板？",
       content: "当前曲谱将被模板内容替换，可用 Cmd/Ctrl+Z 撤销。",
       okText: "替换",
@@ -400,15 +402,15 @@ const AbcSheetGenerator = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    message.success("已下载 ABC 文件");
+    msg.success("已下载 ABC 文件");
   };
 
   const handleCopyAbc = async () => {
     try {
       await navigator.clipboard.writeText(abcText);
-      message.success("已复制 ABC 文本");
+      msg.success("已复制 ABC 文本");
     } catch {
-      message.error("复制失败，请检查剪贴板权限");
+      msg.error("复制失败，请检查剪贴板权限");
     }
   };
 
@@ -417,14 +419,14 @@ const AbcSheetGenerator = () => {
       const text = await file.text();
       stopPlayback();
       updateAbc(text);
-      message.success(`已导入 ${file.name}`);
+      msg.success(`已导入 ${file.name}`);
     } catch {
-      message.error("读取文件失败");
+      msg.error("读取文件失败");
     }
   };
 
   const handleClear = () => {
-    Modal.confirm({
+    modal.confirm({
       title: "清空曲谱？",
       content: "当前 ABC 文本将被清空，可用 Cmd/Ctrl+Z 撤销。",
       okText: "清空",

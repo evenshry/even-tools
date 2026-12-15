@@ -2,7 +2,7 @@
 // 左 Palette（工具） + 中 Timeline（小节网格） + 右 Inspector（属性）
 // 所有修改走 measures[].notes 权威源，UPDATE_TUNE 内部 roundtrip 重同步 voice.notes
 import React, { useState } from "react";
-import { Button, message } from "antd";
+import { App, Button } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
 import { nextNoteId, makeWholeRest, reflowVoice } from "@/modules/abc-sheet-generator/components/CanvasContextMenu";
 import { appendMeasureToAllVoices, clearWholeMeasureRest } from "./tools/shared";
@@ -40,6 +40,7 @@ const TimelineModePanel: React.FC<Props> = ({
   onActiveVoiceChange,
   onPreviewNotes,
 }) => {
+  const { message: msg } = App.useApp();
   const [selected, setSelected] = useState<SelectedTarget>(null);
   const [activeDuration, setActiveDuration] = useState(1);
 
@@ -49,7 +50,7 @@ const TimelineModePanel: React.FC<Props> = ({
     const voiceIdx = Math.min(activeVoiceIndex, Math.max(0, tune.voices.length - 1));
     const measureIdx = tune.voices[voiceIdx]?.measures.length ?? 0;
     setSelected({ type: "measure", voiceIndex: voiceIdx, measureIndex: measureIdx });
-    message.success("已追加一个小节，点音名即可插入");
+    msg.success("已追加一个小节，点音名即可插入");
   };
 
   const hasAnyMeasure = tune.voices.some((v) => v.measures.length > 0);
@@ -68,7 +69,7 @@ const TimelineModePanel: React.FC<Props> = ({
 
   const insertNoteToMeasure = (noteName: string) => {
     if (!selected || selected.type !== "measure") {
-      message.warning("请先在 Timeline 中点击一个目标小节");
+      msg.warning("请先在 Timeline 中点击一个目标小节");
       return;
     }
     const NOTE_STEP: Record<string, number> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
@@ -81,7 +82,7 @@ const TimelineModePanel: React.FC<Props> = ({
       // 容量校验：已占用 + 新音符时长不得超过小节拍数
       const used = m.notes.reduce((s, n) => s + n.duration, 0);
       if (used + activeDuration > m.beats + 1e-6) {
-        message.warning(
+        msg.warning(
           `第 ${m.index + 1} 小节剩余 ${(m.beats - used).toFixed(2)} 拍，放不下 ${activeDuration} 拍的音符（时值 ${activeDuration} = 四分音符的 ${activeDuration} 倍）`,
         );
         return;
@@ -124,7 +125,7 @@ const TimelineModePanel: React.FC<Props> = ({
 
   const insertChordToMeasure = (chord: string) => {
     if (!selected || selected.type !== "measure") {
-      message.warning("请先在 Timeline 中点击一个目标小节");
+      msg.warning("请先在 Timeline 中点击一个目标小节");
       return;
     }
     dispatchUpdateTune((draft) => {
@@ -167,7 +168,7 @@ const TimelineModePanel: React.FC<Props> = ({
       if (!note) return;
       const others = m.notes.reduce((s, n) => (n.id === note.id ? s : s + n.duration), 0);
       if (others + duration > m.beats + 1e-6) {
-        message.warning(`本小节总拍数 ${m.beats}，调整后会是 ${others + duration} 拍，超出容量`);
+        msg.warning(`本小节总拍数 ${m.beats}，调整后会是 ${others + duration} 拍，超出容量`);
         return;
       }
       note.duration = duration;

@@ -253,7 +253,7 @@ export function drawScore(
       }
     }
 
-    // 歌词
+    // 歌词（一字一音：有字画字；无字占位在音符正下画延音横线）
     for (const lyric of system.lyrics) {
       ctx.fillStyle = theme.ink;
       ctx.strokeStyle = theme.ink;
@@ -266,8 +266,8 @@ export function drawScore(
       for (let idx = 0; idx < lyric.syllables.length; idx++) {
         const syl = lyric.syllables[idx];
         if (prevExtension) {
+          // 词内连字（ASCII 音节尾部 "-"）：紧贴前一音节右边界的短短横线
           const gap = syl.x - prevRight;
-          // melisma hyphen：紧贴前一个音节右边界的短短横线
           const hyLen = Math.min(0.45 * s, Math.max(0.25 * s, gap * 0.55));
           if (hyLen > 0.12 * s) {
             ctx.strokeStyle = theme.ink;
@@ -283,10 +283,18 @@ export function drawScore(
           // text-align: center → 实际右边界 = x + width/2
           const half = ctx.measureText(syl.text).width / 2;
           prevRight = syl.x + half;
+          prevExtension = syl.extension;
         } else {
-          prevRight = syl.x;
+          // 无字占位（用户输入 "-"）：横线居中在该音符正下方
+          ctx.strokeStyle = theme.ink;
+          ctx.lineWidth = Math.max(1, 0.08 * s);
+          ctx.beginPath();
+          ctx.moveTo(syl.x - 0.35 * s, lineY - 0.15 * s);
+          ctx.lineTo(syl.x + 0.35 * s, lineY - 0.15 * s);
+          ctx.stroke();
+          prevRight = syl.x + 0.35 * s;
+          prevExtension = false;
         }
-        prevExtension = syl.extension;
       }
       if (prevExtension && prevRight > 0) {
         ctx.strokeStyle = theme.ink;

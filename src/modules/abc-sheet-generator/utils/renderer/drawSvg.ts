@@ -154,20 +154,32 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
     // 音符连线（tie/slur 简化，SVG 里都用 path）
     parts.push(`</g>`);
 
-    // 歌词（在独立 group，按 staffTop + 4s + 3.2s 基线）
+    // 歌词（独立 group，基线取自 layout 的 lyric.y——每个 verse 一行）
+    // 一字一音：有字画字；无字占位在音符正下画延音横线；ASCII 连字画右侧短线
     for (const lyric of sys.lyrics) {
+      const hyphenY = -0.15 * s;
       parts.push(
-        `<g transform="translate(${gx + sys.left},${gy + sys.staffTop + 4 * s + 3.2 * s})" font-family="'Times New Roman',serif">`,
+        `<g transform="translate(${gx + sys.left},${gy + lyric.y})" font-family="'Times New Roman',serif">`,
       );
       for (let i = 0; i < lyric.syllables.length; i++) {
         const syl = lyric.syllables[i];
-        parts.push(
-          `<text x="${syl.x - sys.left}" y="0" text-anchor="middle" font-size="${1.2 * s}" fill="${ink(themeName)}">${escapeXml(syl.text || "")}</text>`,
-        );
-        // melisma hyphen
-        if (syl.extension) {
+        const lineW = Math.max(1, 0.08 * s);
+        if (syl.text) {
           parts.push(
-            `<line x1="${syl.x - sys.left + 0.45 * s}" y1="-0.15 * s" x2="${syl.x - sys.left + 0.9 * s}" y2="-0.15 * s" stroke="${ink(themeName)}" stroke-width="${Math.max(1, 0.08 * s)}"/>`,
+            `<text x="${syl.x - sys.left}" y="0" text-anchor="middle" font-size="${1.2 * s}" fill="${ink(themeName)}">${escapeXml(syl.text)}</text>`,
+          );
+          if (syl.extension) {
+            // 词内连字：画在该音节右侧（SVG 无文本测量，取近似位置）
+            const x0 = syl.x - sys.left + 1.3 * s;
+            parts.push(
+              `<line x1="${x0}" y1="${hyphenY}" x2="${x0 + 0.35 * s}" y2="${hyphenY}" stroke="${ink(themeName)}" stroke-width="${lineW}"/>`,
+            );
+          }
+        } else if (syl.extension) {
+          // 无字占位：横线居中在该音符正下方
+          const cx = syl.x - sys.left;
+          parts.push(
+            `<line x1="${cx - 0.35 * s}" y1="${hyphenY}" x2="${cx + 0.35 * s}" y2="${hyphenY}" stroke="${ink(themeName)}" stroke-width="${lineW}"/>`,
           );
         }
       }

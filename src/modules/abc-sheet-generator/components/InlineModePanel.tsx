@@ -1,6 +1,7 @@
 // InlineModePanel — 可视化模式顶栏：曲谱全局字段（标题/作曲家/调号/拍号/速度/声部）
 // 音符/和弦/歌词/钢琴等元素编辑已统一收进右上 ElementPropertiesPanel，此处不再有浮动工具窗。
 import React, { useEffect, useState } from "react";
+import { Tooltip } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
 import { KEY_PRESETS } from "@/modules/abc-sheet-generator/components/tools/HeaderForm";
 import type { Tune } from "@/modules/abc-sheet-generator/types";
@@ -80,7 +81,9 @@ const InlineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoic
   return (
     <div className="abc-inline-mode">
       <div className="abc-inline-mode__topbar">
-        <span className="abc-inline-mode__hint">💡 点谱面选中元素，右上「元素属性」面板可编辑；三种模式共享底层数据</span>
+        <Tooltip title="点谱面选中元素，右上「元素属性」面板可编辑；三种模式共享底层数据">
+          <span className="abc-inline-mode__info" role="note" aria-label="使用提示">?</span>
+        </Tooltip>
         <div className="abc-inline-mode__fields">
           <div className="abc-inline-mode__field">
             <label>标题</label>

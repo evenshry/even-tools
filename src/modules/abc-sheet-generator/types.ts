@@ -13,6 +13,8 @@ export interface VoiceLyric {
   verse: number; // 第几句歌词（w: 出现的先后顺序）
   syllables: LyricSyllable[];
   raw: string; // 原始行（调试用）
+  /** 续接行（w+:）：不从头绑定，接着上一行歌词最后一个音符继续，用于整首歌词逐句铺满全曲 */
+  continued?: boolean;
 }
 
 export interface Voice {
