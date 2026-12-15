@@ -53,8 +53,7 @@ const AbcSheetGenerator = () => {
   const [playbackProgress, setPlaybackProgress] = useState(0);
   const [currentBeat, setCurrentBeat] = useState(0);
   const [mode, setMode] = useState<"inline" | "timeline" | "code">("inline");
-  const [floatAnchor, setFloatAnchor] = useState<{ x: number; y: number }>({ x: 50, y: 230 });
-  /** 谱面点击锚点：工具窗口跟过去的同时，插入位置也要跟过去 */
+  /** 谱面点击锚点：决定属性面板「音符/和弦/钢琴」分区的插入位置 */
   const [scoreCursor, setScoreCursor] = useState<ScoreCursor | null>(null);
   const cursorSeqRef = useRef(0);
   const [ctxMenu, setCtxMenu] = useState<CanvasContextMenuState | null>(null);
@@ -455,9 +454,6 @@ const AbcSheetGenerator = () => {
     onActiveVoiceChange: setActiveVoiceIndex,
     mode,
     onModeChange: setMode,
-    floatAnchor,
-    onFloatAnchorChange: setFloatAnchor,
-    scoreCursor,
   };
 
   const canvasProps = {
@@ -509,7 +505,6 @@ const AbcSheetGenerator = () => {
       clientX: number;
       clientY: number;
     }) => {
-      setFloatAnchor({ x: info.clientX, y: info.clientY });
       setActiveVoiceIndex(info.voiceIndex);
       // 点音符 → 置为选中（属性面板随后显示）；点空白 → 清空选中。
       if (info.noteId > 0) {
@@ -571,15 +566,18 @@ const AbcSheetGenerator = () => {
               <AbcEditorPanel {...editorPanelProps} />
               <ScoreCanvas {...canvasProps} />
             </div>
-            {selected && propsPanelOpen && (
+            {propsPanelOpen && (
               <ElementPropertiesPanel
                 tune={tune}
                 selected={selected}
                 onSelect={setSelected}
                 onClose={() => setPropsPanelOpen(false)}
+                scoreCursor={scoreCursor}
+                activeVoiceIndex={activeVoiceIndex}
+                onActiveVoiceChange={setActiveVoiceIndex}
               />
             )}
-            {selected && !propsPanelOpen && (
+            {!propsPanelOpen && (
               <button
                 className="abc-element-props__reopen"
                 onClick={() => setPropsPanelOpen(true)}
