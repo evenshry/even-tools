@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Button, Card, Divider, Slider, Space, Switch, Tooltip, message } from "antd";
+import { Button, Card, Divider, Slider, Space, Switch, Tooltip, message, Select, Row, Col, Checkbox, Tag } from "antd";
 import {
   CopyOutlined,
   DownloadOutlined,
@@ -12,6 +12,10 @@ import {
 } from "@ant-design/icons";
 import type { RenderSettings, Tune } from "@/modules/abc-sheet-generator/types";
 import { drawScore, type DrawOptions, type NoteHit } from "@/modules/abc-sheet-generator/utils/scoreRenderer";
+import { TIMBRES } from "@/modules/abc-sheet-generator/utils/playback";
+import { drawSvg } from "@/modules/abc-sheet-generator/utils/renderer/drawSvg";
+import { downloadMidi } from "@/modules/abc-sheet-generator/utils/midiWriter";
+import { downloadMusicXml } from "@/modules/abc-sheet-generator/utils/musicXmlWriter";
 
 interface ScoreCanvasProps {
   tune: Tune;
@@ -20,10 +24,25 @@ interface ScoreCanvasProps {
   playing: boolean;
   bpm: number;
   loop: boolean;
+  playbackProgress: number;
+  currentBeat: number;
+  timbreIndex: number;
+  masterVolume: number;
+  voiceVolumes: number[];
+  voiceMutes: boolean[];
+  voiceSolos: boolean[];
+  metronomeOn: boolean;
   onBpmChange: (value: number) => void;
   onLoopChange: (value: boolean) => void;
   onTogglePlay: () => void;
   onPreviewNotes: (midis: number[]) => void;
+  onTimbreChange: (index: number) => void;
+  onMasterVolumeChange: (v: number) => void;
+  onVoiceVolumeChange: (vIdx: number, v: number) => void;
+  onVoiceMuteChange: (vIdx: number, v: boolean) => void;
+  onVoiceSoloChange: (vIdx: number, v: boolean) => void;
+  onMetronomeChange: (v: boolean) => void;
+  onSeekBeat: (beat: number) => void;
 }
 
 const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
@@ -33,10 +52,25 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   playing,
   bpm,
   loop,
+  playbackProgress,
+  currentBeat,
+  timbreIndex,
+  masterVolume,
+  voiceVolumes,
+  voiceMutes,
+  voiceSolos,
+  metronomeOn,
   onBpmChange,
   onLoopChange,
   onTogglePlay,
   onPreviewNotes,
+  onTimbreChange,
+  onMasterVolumeChange,
+  onVoiceVolumeChange,
+  onVoiceMuteChange,
+  onVoiceSoloChange,
+  onMetronomeChange,
+  onSeekBeat,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hitsRef = useRef<NoteHit[]>([]);
@@ -51,8 +85,9 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
       showNoteNames: settings.showNoteNames,
       showMeasureNumbers: settings.showMeasureNumbers,
       activeNoteId,
+      issues: tune.issues,
     }),
-    [settings, activeNoteId],
+    [settings, activeNoteId, tune.issues],
   );
 
   useEffect(() => {
@@ -79,6 +114,30 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   };
 
   const fileBaseName = tune.title.trim() || "曲谱";
+
+  const handleDownloadSvg = () => {
+    const xml = drawSvg(tune, drawOptions);
+    const blob = new Blob([xml], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${fileBaseName}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    message.success("已导出 SVG 矢量图");
+  };
+
+  const handleDownloadMid = () => {
+    downloadMidi(tune, fileBaseName, { bpm });
+    message.success("已导出 MIDI");
+  };
+
+  const handleDownloadXml = () => {
+    downloadMusicXml(tune, fileBaseName);
+    message.success("已导出 MusicXML");
+  };
 
   const handleDownload = () => {
     const canvas = buildExportCanvas();
@@ -167,6 +226,15 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
           <Tooltip title="导出 PNG">
             <Button size="small" icon={<DownloadOutlined />} onClick={handleDownload} />
           </Tooltip>
+          <Tooltip title="导出 SVG 矢量图">
+            <Button size="small" onClick={handleDownloadSvg}>SVG</Button>
+          </Tooltip>
+          <Tooltip title="导出 MusicXML">
+            <Button size="small" onClick={handleDownloadXml}>XML</Button>
+          </Tooltip>
+          <Tooltip title="导出 MIDI">
+            <Button size="small" onClick={handleDownloadMid}>MID</Button>
+          </Tooltip>
           <Tooltip title="复制图片">
             <Button size="small" icon={<CopyOutlined />} onClick={handleCopyImage} />
           </Tooltip>
@@ -231,6 +299,94 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
           <div className="abc-preview__empty">暂无曲谱内容，请在左侧输入 ABC 记谱</div>
         )}
       </div>
+
+      {/* —— P2 播放体验升级：进度 + 声部 + 音色 —— */}
+      <div className="abc-preview__p2">
+        <Row gutter={[8, 8]} align="middle">
+          <Col flex="auto">
+            {/* 进度条 */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Tag style={{ margin: 0 }}>{currentBeat.toFixed(1)} / {tune.totalQuarters.toFixed(0)} beat</Tag>
+              <Slider
+                disabled={!playing && playbackProgress === 0}
+                min={0}
+                max={100}
+                value={Math.round(playbackProgress * 100)}
+                onChange={(v) => onSeekBeat((v / 100) * tune.totalQuarters)}
+                style={{ flex: 1 }}
+              />
+            </div>
+          </Col>
+          <Col>
+            {/* 音色 */}
+            <Select
+              size="small"
+              value={timbreIndex}
+              options={TIMBRES.map((t, i) => ({ label: t.name, value: i }))}
+              onChange={(v) => onTimbreChange(v as number)}
+              style={{ width: 130 }}
+            />
+          </Col>
+          <Col>
+            {/* 主音量 */}
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <span style={{ fontSize: 11, opacity: 0.6 }}>音量</span>
+              <Slider
+                min={0}
+                max={100}
+                value={Math.round(masterVolume * 100)}
+                onChange={(v) => onMasterVolumeChange(v / 100)}
+                style={{ width: 100 }}
+              />
+            </div>
+          </Col>
+          <Col>
+            {/* 节拍器 */}
+            <Switch
+              size="small"
+              checked={metronomeOn}
+              onChange={onMetronomeChange}
+              checkedChildren="节拍"
+              unCheckedChildren="节拍"
+            />
+          </Col>
+        </Row>
+
+        {/* 声部音量条（多声部才显示） */}
+        {tune.voices.length > 1 && (
+          <Row gutter={[8, 8]} style={{ marginTop: 6 }}>
+            {tune.voices.map((v, vIdx) => (
+              <Col key={vIdx} flex="1 1 180px">
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 11, minWidth: 48, opacity: 0.8 }}>
+                    {v.name || `声部${vIdx + 1}`}
+                  </span>
+                  <Slider
+                    min={0}
+                    max={100}
+                    value={Math.round((voiceVolumes[vIdx] ?? 1) * 100)}
+                    onChange={(value) => onVoiceVolumeChange(vIdx, value / 100)}
+                    style={{ flex: 1 }}
+                  />
+                  <Checkbox
+                    checked={voiceMutes[vIdx] ?? false}
+                    onChange={(e) => onVoiceMuteChange(vIdx, e.target.checked)}
+                  >
+                    M
+                  </Checkbox>
+                  <Checkbox
+                    checked={voiceSolos[vIdx] ?? false}
+                    onChange={(e) => onVoiceSoloChange(vIdx, e.target.checked)}
+                  >
+                    S
+                  </Checkbox>
+                </div>
+              </Col>
+            ))}
+          </Row>
+        )}
+      </div>
+
       <div className="abc-preview__hint">提示：点击谱面上的音符可以试听该音高</div>
     </Card>
   );

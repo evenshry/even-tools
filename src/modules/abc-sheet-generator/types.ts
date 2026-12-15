@@ -76,6 +76,7 @@ export interface ScoreNote {
   slurStart: boolean;
   slurEnd: boolean;
   tupletId: number | null;
+  tupletIndex: number; // 在 tuplet 内的下标（0 = 第一个音，编码时加 (3 前缀）
   chordSymbol: string;
 }
 
@@ -90,6 +91,12 @@ export interface ScoreMeasure {
 
 export interface ParseIssue {
   line: number;
+  /** 1-based column in the source line, 解析器能定位到字节列时会填充 */
+  column?: number;
+  /** 关联的声部 index（abcParser 合并时注入） */
+  voiceIndex?: number;
+  /** 关联的声部内 measure index（解析器不确定时为 null） */
+  measureIndex?: number | null;
   message: string;
   severity: "error" | "warning";
 }
