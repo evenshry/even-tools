@@ -1,5 +1,5 @@
 // AbcEditorPanel — 模式路由器（三种模式 + 共享错误 Alert + 统计）
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import { Alert, Card, Descriptions, Segmented, Tag } from "antd";
 import type { ParseIssue, Tune } from "@/modules/abc-sheet-generator/types";
 import type { ScoreTemplate } from "@/modules/abc-sheet-generator/data/templates";
@@ -21,6 +21,8 @@ interface AbcEditorPanelProps {
   onShare?: () => void;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  mode: Mode;
+  onModeChange: (mode: Mode) => void;
 }
 
 function formatDuration(quarters: number, bpm: number): string {
@@ -47,9 +49,10 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   onShare,
   activeVoiceIndex,
   onActiveVoiceChange,
+  mode,
+  onModeChange,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<Mode>("inline");
 
   const errors = tune.issues.filter((issue) => issue.severity === "error");
   const warnings = tune.issues.filter((issue) => issue.severity === "warning");
@@ -58,7 +61,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   const focusLine = (lineNo: number) => {
     if (mode !== "code") {
       // 切到代码模式 + 聚焦
-      setMode("code");
+      onModeChange("code");
       setTimeout(() => {
         const ta = textareaRef.current;
         if (!ta) return;
@@ -104,7 +107,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
         <Segmented<Mode>
           size="middle"
           value={mode}
-          onChange={(v) => setMode(v as Mode)}
+          onChange={(v) => onModeChange(v as Mode)}
           options={[
             { label: "🎼 可视化", value: "inline" },
             { label: "⏱ Timeline", value: "timeline" },

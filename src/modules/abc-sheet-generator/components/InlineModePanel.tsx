@@ -198,7 +198,15 @@ const FloatNoteEditor: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     { label: "1", value: 4 },
   ];
   return (
-    <FloatWrap style={{ left: 220, top: 110 }} title="编辑音符" onClose={onClose}>
+    <FloatWrap
+      style={{
+        left: "50%",
+        top: 230,
+        transform: "translateX(-50%)",
+      }}
+      title="音符工具（点击 Canvas 谱面会移到该处）"
+      onClose={onClose}
+    >
       <div className="abc-float-row">
         {notes.map((n) => (
           <button key={n} className="abc-float-btn">{n}</button>
@@ -222,7 +230,11 @@ const FloatChordPicker: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const roots = ["C", "D", "E", "F", "G", "A", "B"];
   const types = ["", "m", "7", "maj7", "m7"];
   return (
-    <FloatWrap style={{ left: 400, top: 60 }} title="和弦标记" onClose={onClose}>
+    <FloatWrap
+      style={{ left: "50%", top: 300, transform: "translateX(-50%)" }}
+      title="和弦标记（点击画布上方和弦位置会移到该处）"
+      onClose={onClose}
+    >
       {roots.map((root) => (
         <div key={root} className="abc-float-row">
           {types.map((t) => (
@@ -238,7 +250,11 @@ const FloatChordPicker: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 };
 
 const FloatLyricEditor: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <FloatWrap style={{ left: 300, top: 180 }} title="歌词 syllable" onClose={onClose}>
+  <FloatWrap
+    style={{ left: "50%", top: 420, transform: "translateX(-50%)" }}
+    title="歌词 syllable（点击下方歌词位置会移到该处）"
+    onClose={onClose}
+  >
     <textarea className="abc-float-lyric" defaultValue="闪-烁 的 星 挂 在 天 空" />
     <div className="abc-float-row" style={{ marginTop: 6 }}>
       <button className="abc-float-btn">用 - 连音节</button>
