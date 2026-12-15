@@ -20,9 +20,10 @@ interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  compact?: boolean;
 }
 
-const ChordPalette: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange }) => {
+const ChordPalette: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange, compact = false }) => {
   const { voice, allVoices } = useActiveVoice(tune, activeVoiceIndex);
   const { measures } = useActiveMeasures(voice);
 
@@ -69,7 +70,7 @@ const ChordPalette: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceCh
   const [custom, setCustom] = React.useState("");
 
   return (
-    <div className="abc-tools__chord">
+    <div className={`abc-tools__chord${compact ? " abc-tools__chord--compact" : ""}`}>
       {allVoices.length > 1 && (
         <div className="abc-tools__row">
           <span>声部：</span>

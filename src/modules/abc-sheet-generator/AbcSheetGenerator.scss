@@ -232,66 +232,95 @@
   }
 }
 
-// —— 操作模式 V2 样式 ——
-.abc-tools-v2 {
-  margin-bottom: 10px;
-
-  &__top {
-    padding: 8px 4px;
+// —— 操作模式 V2：单一紧凑容器 ——
+.abc-tools {
+  // 顶栏：模板 + 声部 + 统计
+  &__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0 8px;
     border-bottom: 1px solid var(--et-border-subtle, #f0f0f0);
-    margin-bottom: 8px;
+    margin-bottom: 4px;
   }
 
   &__label {
     font-size: 12px;
-    opacity: 0.7;
+    opacity: 0.65;
   }
 
-  &__card {
-    height: 100%;
+  // 2 列 grid
+  &__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+  }
+
+  &__col {
     display: flex;
     flex-direction: column;
+    gap: 10px;
+  }
+}
 
-    :global(.ant-card-body) {
-      padding: 12px;
-      flex: 1;
-      overflow-y: auto;
+// section 紧凑样式（内部 form + child components）
+.abc-sec {
+  &__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--et-text-subtle, #555);
+    padding: 0 0 4px;
+    margin-bottom: 2px;
+    border-bottom: 1px dashed var(--et-border-subtle, #eee);
+    letter-spacing: 0.02em;
+  }
+
+  &__hint {
+    font-weight: 400;
+    font-size: 11px;
+    opacity: 0.5;
+    margin-left: 4px;
+  }
+
+  &__switch {
+    // 贴紧右侧
+  }
+}
+
+// HeaderForm 紧凑
+.abc-sec-form.abc-sec-form--compact {
+  .ant-form-item {
+    margin-bottom: 6px;
+  }
+  .ant-form-item-label {
+    padding-bottom: 1px;
+    > label {
+      font-size: 11px;
+      color: var(--et-text-subtle, #888);
     }
   }
 }
 
-.abc-editor {
-  &__template-line {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 8px;
-  }
-
-  &__template-label {
-    font-size: 12px;
-    opacity: 0.7;
-  }
-
-  &__template-select {
-    padding: 2px 6px;
-    font-size: 12px;
-    border-radius: 3px;
-    border: 1px solid #d9d9d9;
+// ChordPalette 紧凑
+.abc-tools__chord {
+  &--compact {
+    .abc-tools__chord-row {
+      padding: 2px 0;
+    }
+    .abc-tools__chord-root {
+      font-size: 11px;
+      width: 16px;
+    }
   }
 }
 
-// 4 宫格在窄屏时自适应堆叠
+// 窄屏响应式：1200px 改单列
 @media (max-width: 1200px) {
-  .abc-tools-v2 .ant-col {
-    flex: 0 0 50%;
-    max-width: 50%;
-  }
-}
-
-@media (max-width: 720px) {
-  .abc-tools-v2 .ant-col {
-    flex: 0 0 100%;
-    max-width: 100%;
+  .abc-tools__grid {
+    grid-template-columns: 1fr;
   }
 }

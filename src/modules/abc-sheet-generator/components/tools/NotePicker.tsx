@@ -45,9 +45,10 @@ interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  compact?: boolean;
 }
 
-const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange }) => {
+const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange, compact = false }) => {
   const { voice, allVoices } = useActiveVoice(tune, activeVoiceIndex);
   const { measures } = useActiveMeasures(voice);
 
@@ -223,7 +224,7 @@ const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
 
   return (
     <div className="abc-tools__note">
-      {allVoices.length > 1 && (
+      {!compact && allVoices.length > 1 && (
         <div className="abc-tools__row">
           <span>声部：</span>
           <Segmented

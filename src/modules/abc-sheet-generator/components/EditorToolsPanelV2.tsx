@@ -1,7 +1,7 @@
-// EditorToolsPanelV2: 平铺版图形化编辑器（操作模式主面板）
-// 4 宫格布局：标题/调号 | 和弦 | 音符（合并 NotePicker + PitchPicker） | 歌词
+// EditorToolsPanelV2: 操作模式主面板
+// 单容器 + 2 列堆叠 + 紧凑 Section，无冗余 Card 边框
 import React, { useMemo, useState } from "react";
-import { Card, Col, Row, Segmented, Select, Space, Tag } from "antd";
+import { Segmented, Select, Space, Tag } from "antd";
 import HeaderForm from "./tools/HeaderForm";
 import ChordPalette from "./tools/ChordPalette";
 import NotePicker from "./tools/NotePicker";
@@ -35,75 +35,79 @@ const EditorToolsPanelV2: React.FC<Props> = ({
   const voices = tune.voices;
 
   return (
-    <div className="abc-panel abc-tools-v2">
-      {/* 顶部工具栏：模板 + 声部选择 + 统计 */}
-      <div className="abc-tools-v2__top">
-        <Space size={8} wrap>
-          <span className="abc-tools-v2__label">模板</span>
+    <div className="abc-tools">
+      {/* —— 顶栏：模板 + 声部 + 统计 —— */}
+      <div className="abc-tools__bar">
+        <Space size={6} wrap>
+          <span className="abc-tools__label">模板</span>
           <Select
             size="small"
-            style={{ width: 160 }}
+            style={{ width: 140 }}
             value={templateId}
             options={templateOptions}
             onChange={(v) => onTemplateChange(v as string)}
           />
           {voices.length > 1 && (
             <>
-              <span className="abc-tools-v2__label">声部</span>
+              <span className="abc-tools__label">声部</span>
               <Segmented
                 size="small"
                 value={activeVoiceIndex}
                 options={voices.map((v, i) => ({
-                  label: v.name || `声部${i + 1}`,
+                  label: v.name || `S${i + 1}`,
                   value: i,
                 }))}
                 onChange={(v) => onActiveVoiceChange(v as number)}
               />
             </>
           )}
-          <Tag>音符 {tune.notes.filter((n) => !n.isRest).length}</Tag>
-          <Tag>小节 {tune.measures.length}</Tag>
+        </Space>
+        <Space size={6}>
+          <Tag style={{ margin: 0 }}>♪ {tune.notes.filter((n) => !n.isRest).length}</Tag>
+          <Tag style={{ margin: 0 }}>‖ {tune.measures.length}</Tag>
         </Space>
       </div>
 
-      {/* 4 宫格 */}
-      <Row gutter={[8, 8]}>
-        {/* Col 1: 标题/调号 */}
-        <Col xs={24} sm={12} xl={6}>
-          <Card size="small" title="🎼 曲头" className="abc-tools-v2__card">
-            <HeaderForm tune={tune} />
-          </Card>
-        </Col>
-
-        {/* Col 2: 和弦 */}
-        <Col xs={24} sm={12} xl={6}>
-          <Card size="small" title="🎵 和弦标记" className="abc-tools-v2__card">
+      {/* —— 2 列布局 —— */}
+      <div className="abc-tools__grid">
+        {/* LEFT: 曲头 + 和弦 */}
+        <div className="abc-tools__col">
+          <div className="abc-sec">
+            <div className="abc-sec__title">🎼 曲头信息</div>
+            <HeaderForm tune={tune} compact />
+          </div>
+          <div className="abc-sec">
+            <div className="abc-sec__title">
+              🎵 和弦标记
+              {voices.length > 1 && (
+                <span className="abc-sec__hint">（作用于当前声部）</span>
+              )}
+            </div>
             <ChordPalette
               tune={tune}
               activeVoiceIndex={activeVoiceIndex}
               onActiveVoiceChange={onActiveVoiceChange}
+              compact
             />
-          </Card>
-        </Col>
+          </div>
+        </div>
 
-        {/* Col 3: 音符输入（Tab 切 pitch 键盘 / note 按钮） */}
-        <Col xs={24} sm={12} xl={6}>
-          <Card
-            size="small"
-            title="🎹 音符输入"
-            className="abc-tools-v2__card"
-            extra={
+        {/* RIGHT: 音符 + 歌词 */}
+        <div className="abc-tools__col">
+          <div className="abc-sec">
+            <div className="abc-sec__title">
+              🎹 音符输入
               <Segmented
                 size="small"
                 value={noteInputMode}
                 onChange={(v) => setNoteInputMode(v as "pitch" | "note")}
                 options={[
                   { label: "钢琴", value: "pitch" },
-                  { label: "音名+光标", value: "note" },
+                  { label: "音名", value: "note" },
                 ]}
+                className="abc-sec__switch"
               />
-            }
-          >
+            </div>
             {noteInputMode === "pitch" ? (
               <PitchPicker
                 tune={tune}
@@ -115,22 +119,21 @@ const EditorToolsPanelV2: React.FC<Props> = ({
                 tune={tune}
                 activeVoiceIndex={activeVoiceIndex}
                 onActiveVoiceChange={onActiveVoiceChange}
+                compact
               />
             )}
-          </Card>
-        </Col>
-
-        {/* Col 4: 歌词 */}
-        <Col xs={24} sm={12} xl={6}>
-          <Card size="small" title="📝 歌词" className="abc-tools-v2__card">
+          </div>
+          <div className="abc-sec">
+            <div className="abc-sec__title">📝 歌词</div>
             <LyricInput
               tune={tune}
               activeVoiceIndex={activeVoiceIndex}
               onActiveVoiceChange={onActiveVoiceChange}
+              compact
             />
-          </Card>
-        </Col>
-      </Row>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

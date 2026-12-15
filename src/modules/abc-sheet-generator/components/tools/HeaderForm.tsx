@@ -42,9 +42,10 @@ function presetKey(name: string, tonicStep: number, tonicAccidental: number, mod
 
 interface Props {
   tune: Tune;
+  compact?: boolean;
 }
 
-const HeaderForm: React.FC<Props> = ({ tune }) => {
+const HeaderForm: React.FC<Props> = ({ tune, compact = false }) => {
   const [form] = Form.useForm();
 
   const initial = useMemo(
@@ -88,6 +89,7 @@ const HeaderForm: React.FC<Props> = ({ tune }) => {
       form={form}
       size="small"
       layout="vertical"
+      className={compact ? "abc-sec-form abc-sec-form--compact" : "abc-sec-form"}
       initialValues={initial}
       onValuesChange={handleChange}
     >
