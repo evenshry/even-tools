@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Layout, Modal, message, Tag } from "antd";
 import ModuleHeader from "@/components/ModuleHeader";
 import AbcEditorPanel from "@/modules/abc-sheet-generator/components/AbcEditorPanel";
-import EditorToolsPanel from "@/modules/abc-sheet-generator/components/EditorToolsPanel";
 import RenderSettingsPanel from "@/modules/abc-sheet-generator/components/RenderSettingsPanel";
 import ScoreCanvas from "@/modules/abc-sheet-generator/components/ScoreCanvas";
 import { scoreTemplates } from "@/modules/abc-sheet-generator/data/templates";
@@ -340,9 +339,6 @@ const AbcSheetGenerator = () => {
               onCopy={handleCopyAbc}
               onClear={handleClear}
               onShare={handleShare}
-            />
-            <EditorToolsPanel
-              tune={tune}
               activeVoiceIndex={activeVoiceIndex}
               onActiveVoiceChange={setActiveVoiceIndex}
             />
