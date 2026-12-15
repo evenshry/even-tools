@@ -2,7 +2,8 @@
 import React, { useState } from "react";
 import { Button, Segmented, Tag } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
-import type { Tune, ScoreNote, ScorePitch } from "@/modules/abc-sheet-generator/types";
+import { clearWholeMeasureRest } from "./shared";
+import type { Tune, ScoreCursor, ScoreNote, ScorePitch } from "@/modules/abc-sheet-generator/types";
 
 // C Db D Eb E F F# G Ab A Bb B
 const WHITE_KEYS: { step: number; label: string; accidental: number }[] = [
@@ -26,9 +27,10 @@ interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  scoreCursor?: ScoreCursor | null;
 }
 
-const PitchPicker: React.FC<Props> = ({ activeVoiceIndex }) => {
+const PitchPicker: React.FC<Props> = ({ activeVoiceIndex, scoreCursor }) => {
   const [octave, setOctave] = useState(4);
   const [currentDuration, setCurrentDuration] = useState(1);
   const [pendingOctaveShift, setPendingOctaveShift] = useState(0);
@@ -60,9 +62,21 @@ const PitchPicker: React.FC<Props> = ({ activeVoiceIndex }) => {
     dispatchUpdateTune((draft) => {
       const v = draft.voices[activeVoiceIndex];
       if (!v || v.measures.length === 0) return;
-      const m = v.measures[v.measures.length - 1];
-      const nextId = (v.notes.reduce((mx, n) => Math.max(mx, n.id), 0) || 0) + 1;
-      const lastStart = m.notes.reduce((s, n) => s + n.duration, 0);
+      // 跟随谱面点击锚点；没点过谱面时维持原来的「末尾插入」
+      const measureIdx = Math.max(
+        0,
+        Math.min(scoreCursor?.measureIndex ?? v.measures.length - 1, v.measures.length - 1),
+      );
+      const m = v.measures[measureIdx];
+      clearWholeMeasureRest(v, m);
+      const insertAt = Math.max(
+        0,
+        Math.min(scoreCursor?.noteIndex ?? m.notes.length, m.notes.length),
+      );
+      let nextId = 1;
+      for (const vv of draft.voices) for (const n of vv.notes) nextId = Math.max(nextId, n.id + 1);
+      let start = m.start;
+      for (let i = 0; i < insertAt; i++) start += m.notes[i].duration;
       const newNote: ScoreNote = {
         id: nextId,
         isRest: false,
@@ -76,11 +90,11 @@ const PitchPicker: React.FC<Props> = ({ activeVoiceIndex }) => {
         tieToNext: false,
         slurStart: false,
         slurEnd: false,
-        start: m.start + lastStart,
+        start,
         measureIndex: m.index,
       };
-      v.notes.push(newNote);
-      m.notes.push(newNote);
+      m.notes.splice(insertAt, 0, newNote);
+      v.notes.push(newNote); // roundtrip 会重排三份数据源，这里只需保证对象进到 draft
     });
   };
 
@@ -194,7 +208,7 @@ const PitchPicker: React.FC<Props> = ({ activeVoiceIndex }) => {
         })}
       </div>
       <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4 }}>
-        点击琴键 → 向当前声部末尾加一个四分音符（可在 NotePicker 调时值）
+        点击琴键 → 向谱面所点位置（未点则末尾）加一个音符
       </div>
       <div style={{ fontSize: 11, opacity: 0.5 }}>
         ⓘ 简化实现：黑键自动带升号；如需还原或降号请用 NotePicker

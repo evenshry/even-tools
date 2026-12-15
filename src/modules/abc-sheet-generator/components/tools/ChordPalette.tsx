@@ -3,7 +3,7 @@ import React, { useMemo } from "react";
 import { Button, Input, Segmented, Space } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
 import { useActiveVoice, useActiveMeasures } from "./shared";
-import type { Tune } from "@/modules/abc-sheet-generator/types";
+import type { ScoreCursor, Tune } from "@/modules/abc-sheet-generator/types";
 
 const PRESETS_BY_ROOT: Record<string, string[]> = {
   C: ["C", "Cm", "C7", "Cmaj7", "Cm7"],
@@ -20,10 +20,12 @@ interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  /** 谱面点击锚点：和弦标记打到所点小节 */
+  scoreCursor?: ScoreCursor | null;
   compact?: boolean;
 }
 
-const ChordPalette: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange, compact = false }) => {
+const ChordPalette: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange, scoreCursor, compact = false }) => {
   const { voice, allVoices } = useActiveVoice(tune, activeVoiceIndex);
   const { measures } = useActiveMeasures(voice);
 
@@ -36,26 +38,16 @@ const ChordPalette: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceCh
     dispatchUpdateTune((draft) => {
       const v = draft.voices[activeVoiceIndex];
       if (!v) return;
-      if (where === "current" && measures.length > 0) {
-        const m = v.measures[measures.length - 1];
-        // 清空再填（同一个 measure 内通常只画一个和弦标记）
-        for (const n of m.notes) n.chordSymbol = "";
-        if (m.notes.length > 0) m.notes[0].chordSymbol = symbol;
-      } else {
-        // 找第一个没有 chordSymbol 的 measure
-        for (const m of v.measures) {
-          const hasChord = m.notes.some((n) => n.chordSymbol);
-          if (!hasChord && m.notes.length > 0) {
-            m.notes[0].chordSymbol = symbol;
-            return;
-          }
-        }
-        // 全有就加末尾
-        if (v.measures.length > 0) {
-          const last = v.measures[v.measures.length - 1];
-          if (last.notes.length > 0) last.notes[0].chordSymbol = symbol;
-        }
-      }
+      // 点过谱面就打到所点小节；否则维持原来的「末尾 / 第一个空和弦」口径
+      const target = scoreCursor
+        ? v.measures[scoreCursor.measureIndex]
+        : where === "current"
+          ? v.measures[v.measures.length - 1]
+          : (v.measures.find((m) => !m.notes.some((n) => n.chordSymbol) && m.notes.length > 0)
+             ?? v.measures[v.measures.length - 1]);
+      if (!target) return;
+      for (const n of target.notes) n.chordSymbol = "";
+      if (target.notes.length > 0) target.notes[0].chordSymbol = symbol;
     });
   };
 

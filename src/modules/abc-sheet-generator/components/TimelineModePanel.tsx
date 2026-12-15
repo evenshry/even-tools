@@ -2,9 +2,10 @@
 // 左 Palette（工具） + 中 Timeline（小节网格） + 右 Inspector（属性）
 // 所有修改走 measures[].notes 权威源，UPDATE_TUNE 内部 roundtrip 重同步 voice.notes
 import React, { useState } from "react";
-import { message } from "antd";
+import { Button, message } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
 import { nextNoteId, makeWholeRest, reflowVoice } from "@/modules/abc-sheet-generator/components/CanvasContextMenu";
+import { appendMeasureToAllVoices, clearWholeMeasureRest } from "./tools/shared";
 import type { Tune, ScoreNote, ScorePitch } from "@/modules/abc-sheet-generator/types";
 
 interface Props {
@@ -42,6 +43,17 @@ const TimelineModePanel: React.FC<Props> = ({
   const [selected, setSelected] = useState<SelectedTarget>(null);
   const [activeDuration, setActiveDuration] = useState(1);
 
+  // 所有声部同步追加小节（共享时间轴）；清空曲谱后也能从这里重新开始录入
+  const addMeasure = () => {
+    dispatchUpdateTune((draft) => appendMeasureToAllVoices(draft));
+    const voiceIdx = Math.min(activeVoiceIndex, Math.max(0, tune.voices.length - 1));
+    const measureIdx = tune.voices[voiceIdx]?.measures.length ?? 0;
+    setSelected({ type: "measure", voiceIndex: voiceIdx, measureIndex: measureIdx });
+    message.success("已追加一个小节，点音名即可插入");
+  };
+
+  const hasAnyMeasure = tune.voices.some((v) => v.measures.length > 0);
+
   const selectedVoice = selected ? tune.voices[selected.voiceIndex] : null;
   const selectedMeasure =
     selected && selectedVoice ? selectedVoice.measures[selected.measureIndex] : null;
@@ -64,6 +76,7 @@ const TimelineModePanel: React.FC<Props> = ({
       const voice = draft.voices[selected.voiceIndex];
       const m = voice.measures[selected.measureIndex];
       if (!m) return;
+      clearWholeMeasureRest(voice, m); // 新增小节的 zN 占位，插入音符时腾空
 
       // 容量校验：已占用 + 新音符时长不得超过小节拍数
       const used = m.notes.reduce((s, n) => s + n.duration, 0);
@@ -252,11 +265,23 @@ const TimelineModePanel: React.FC<Props> = ({
       <div className="abc-timeline__center">
         <div className="abc-timeline__topbar">
           <span className="abc-tl-info">
-            {tune.title} · K:{tune.key.label} · M:{tune.meterLabel} · Q:{tune.tempo}
+            {tune.title || "未命名曲谱"} · K:{tune.key.label} · M:{tune.meterLabel} · Q:{tune.tempo}
           </span>
+          <Button size="small" type="primary" ghost onClick={addMeasure}>
+            ＋ 新增小节
+          </Button>
         </div>
 
         <div className="abc-timeline__scroll">
+          {!hasAnyMeasure && (
+            <div style={{ textAlign: "center", padding: "48px 16px", opacity: 0.8 }}>
+              <div style={{ fontSize: 44, opacity: 0.3, marginBottom: 12 }}>＋</div>
+              <div style={{ marginBottom: 12 }}>还没有小节，先加一个小节再录入音符</div>
+              <Button size="small" type="primary" onClick={addMeasure}>
+                新增一个小节
+              </Button>
+            </div>
+          )}
           {tune.voices.map((voice, vIdx) => (
             <div key={vIdx} className="abc-tl-track">
               <div className="abc-tl-track-title">

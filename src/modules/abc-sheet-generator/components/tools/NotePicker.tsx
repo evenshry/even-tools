@@ -1,9 +1,14 @@
 // NotePicker — 音名 + 升降号 + 时值 → 向当前 measure 插入新音符
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button, Segmented, Space, Tag } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
-import { useActiveVoice, useActiveMeasures } from "./shared";
-import type { Tune, ScoreNote, ScorePitch } from "@/modules/abc-sheet-generator/types";
+import {
+  useActiveVoice,
+  useActiveMeasures,
+  clearWholeMeasureRest,
+  appendMeasureToAllVoices,
+} from "./shared";
+import type { Tune, ScoreCursor, ScoreNote, ScorePitch } from "@/modules/abc-sheet-generator/types";
 
 // ABC 的 7 个自然音名
 const NOTE_NAMES = ["C", "D", "E", "F", "G", "A", "B"];
@@ -45,10 +50,12 @@ interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  /** 谱面点击锚点：同步插入位置到所点小节/音符之后 */
+  scoreCursor?: ScoreCursor | null;
   compact?: boolean;
 }
 
-const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange, compact = false }) => {
+const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange, scoreCursor, compact = false }) => {
   const { voice, allVoices } = useActiveVoice(tune, activeVoiceIndex);
   const { measures } = useActiveMeasures(voice);
 
@@ -57,6 +64,14 @@ const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
   const [pendingAcc, setPendingAcc] = useState<number>(0); // -2..2，用户显式加的临时记号
   const [pendingOctave] = useState(4);
   const [currentDuration, setCurrentDuration] = useState<number>(1);
+
+  // 点谱面 → 把插入锚点拉到所点小节的所点音符之后。只在 seq 变化时认领，
+  // 用户随后用「上/下一小节」或点当前小节音符手动调整的位置不会被覆盖。
+  useEffect(() => {
+    if (!scoreCursor) return;
+    setCursorMeasure(scoreCursor.measureIndex);
+    setCursorOffset(scoreCursor.noteIndex);
+  }, [scoreCursor]);
 
   const options = useMemo(
     () => allVoices.map((v, i) => ({ label: v.name || `声部${i + 1}`, value: i })),
@@ -110,6 +125,7 @@ const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
       // 没有 measure：空操作
       const measureIdx = Math.max(0, Math.min(clampedMeasure, v.measures.length - 1));
       const m = v.measures[measureIdx];
+      clearWholeMeasureRest(v, m); // 新增小节里的 zN 占位符，插入前先腾空
 
       // 新 note 的 start：按 cursorOffset 在 measure 内的累计
       let start = m.start;
@@ -160,6 +176,7 @@ const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
       if (!v || v.measures.length === 0) return;
       const measureIdx = Math.max(0, Math.min(clampedMeasure, v.measures.length - 1));
       const m = v.measures[measureIdx];
+      clearWholeMeasureRest(v, m);
       let start = m.start;
       for (let i = 0; i < Math.min(cursorOffset, m.notes.length); i++) start += m.notes[i].duration;
       const nextId = (v.notes.reduce((mx, n) => Math.max(mx, n.id), 0) || 0) + 1;
@@ -197,24 +214,10 @@ const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
     if (m && cursorOffset >= m.notes.length && clampedMeasure < voice.measures.length - 1) {
       setCursorMeasure(clampedMeasure + 1);
     } else if (!m || clampedMeasure >= voice.measures.length - 1) {
-      // 末尾 → 追加新 measure
-      dispatchUpdateTune((draft) => {
-        const v = draft.voices[activeVoiceIndex];
-        if (!v) return;
-        const last = v.measures[v.measures.length - 1];
-        const measureBeats = v.measures[0]?.beats ?? 4;
-        const newIdx = v.measures.length;
-        const newStart = last ? last.start + last.beats : 0;
-        v.measures.push({
-          index: newIdx,
-          start: newStart,
-          beats: measureBeats,
-          notes: [],
-          startBarline: "single",
-          endBarline: "single",
-        });
-      });
-      setCursorMeasure(clampedMeasure + 1);
+      // 末尾 → 所有声部同步追加新小节。用 zN 承载：空小节 roundtrip 后会被 parser 吞掉。
+      const appendedAt = voice.measures.length;
+      dispatchUpdateTune((draft) => appendMeasureToAllVoices(draft));
+      setCursorMeasure(appendedAt);
       setCursorOffset(0);
     }
   };

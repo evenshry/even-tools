@@ -20,6 +20,23 @@
     flex-direction: column;
     gap: 12px;
   }
+
+  // Timeline 模式：编辑器在上、谱面预览在下，整行全宽
+  &__stack {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    // 预览整行全宽，不再贴右栏，去掉 sticky 与近满屏高度
+    .abc-preview {
+      position: static;
+
+      &__viewport {
+        max-height: min(52vh, 420px);
+      }
+    }
+  }
 }
 
 .abc-panel {
@@ -941,5 +958,111 @@
     padding: 6px 10px 2px;
     border-top: 1px solid #f5f5f5;
     margin-top: 4px;
+  }
+}
+
+// —— 元素属性面板（可视化模式，右上固定）——
+.abc-element-props {
+  position: fixed;
+  top: 68px;
+  right: 20px;
+  z-index: 50;
+  width: 288px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  background: var(--et-bg-card, #fff);
+  border: 1px solid var(--et-border, #e5e7eb);
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
+  font-size: 12px;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  &__title { font-weight: 600; font-size: 13px; }
+
+  &__loc {
+    color: var(--et-ink-2, #666);
+    background: var(--et-bg-subtle, #f5f5f5);
+    border-radius: 4px;
+    padding: 4px 8px;
+    margin-bottom: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__hint {
+    width: 100%;
+    color: var(--et-ink-3, #999);
+    font-size: 11px;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+
+  &__label {
+    color: var(--et-ink-2, #666);
+    min-width: 34px;
+  }
+
+  &__section {
+    font-weight: 600;
+    margin: 6px 0;
+    padding-top: 4px;
+    border-top: 1px dashed var(--et-border, #e5e7eb);
+  }
+
+  &__pitch {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 90px;
+    height: 24px;
+    padding: 0 7px;
+    border: 1px solid var(--et-border, #d9dde3);
+    border-radius: 4px;
+    background: var(--et-bg-subtle, #fff);
+    color: var(--et-ink-1, #1a1d21);
+    font-size: 12px;
+    outline: none;
+
+    &:focus { border-color: #1677ff; }
+  }
+
+  &__danger { margin-top: 4px; }
+
+  &__reopen {
+    position: fixed;
+    top: 68px;
+    right: 20px;
+    z-index: 50;
+    padding: 6px 10px;
+    background: var(--et-bg-card, #fff);
+    border: 1px solid var(--et-border, #e5e7eb);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+    font-size: 12px;
   }
 }

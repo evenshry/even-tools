@@ -4,7 +4,7 @@ import { useEffect } from "react";
 interface KeyDef {
   /** 主按键（小写） */
   key: string;
-  /** 是否需要 Shift */
+  /** 是否需要 Shift（默认 false；精确匹配，多按/少按都不命中） */
   shift?: boolean;
   /** 是否需要 Meta（macOS Cmd）或 Ctrl（Windows/Linux），默认 true */
   metaOrCtrl?: boolean;
@@ -28,9 +28,14 @@ export function useHotkeys(bindings: KeyDef[]) {
 
       for (const b of bindings) {
         if (b.key.toLowerCase() !== e.key.toLowerCase()) continue;
-        if (b.shift && !e.shiftKey) continue;
+        // 修饰键一律「精确匹配」：绑定的修饰键集合必须与实际按下的完全一致。
+        // 旧写法 `if (b.shift && !e.shiftKey)` 只挡「要求 Shift 却没按」，
+        // 不挡「没要求 Shift 却按了」，导致 Cmd/Ctrl+Shift+Z 命中前面的 undo 而非 redo。
+        if (!!b.shift !== e.shiftKey) continue;
+        // Alt/Option 不参与任何绑定：多按 Option 不应误触发 undo/redo
+        if (e.altKey) continue;
         const needMod = b.metaOrCtrl !== false;
-        if (needMod && !(e.metaKey || e.ctrlKey)) continue;
+        if (needMod !== (e.metaKey || e.ctrlKey)) continue;
         e.preventDefault();
         b.handler(e);
         return;

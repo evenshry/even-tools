@@ -21,6 +21,8 @@ interface ScoreCanvasProps {
   tune: Tune;
   settings: RenderSettings;
   activeNoteId: number | null;
+  /** 选中的音符 id：画蓝色方框高亮，区别于播放的红色圆形 */
+  selectedNoteId?: number | null;
   playing: boolean;
   bpm: number;
   loop: boolean;
@@ -64,6 +66,7 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   tune,
   settings,
   activeNoteId,
+  selectedNoteId = null,
   playing,
   bpm,
   loop,
@@ -105,9 +108,10 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
       showNoteNames: settings.showNoteNames,
       showMeasureNumbers: settings.showMeasureNumbers,
       activeNoteId,
+      selectedNoteId,
       issues: tune.issues,
     }),
-    [settings, activeNoteId, tune.issues],
+    [settings, activeNoteId, selectedNoteId, tune.issues],
   );
 
   useEffect(() => {

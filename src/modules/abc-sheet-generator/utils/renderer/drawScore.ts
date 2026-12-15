@@ -131,6 +131,21 @@ export function drawScore(
       drawBarline(ctx, barline.type, barline.x, staffTop, s, theme);
     }
 
+    // 选中高亮：蓝色方框，区别于播放高亮的红色圆形
+    if (options.selectedNoteId != null) {
+      for (const item of system.notes) {
+        if (item.note.id !== options.selectedNoteId) continue;
+        const h = item.hit;
+        ctx.fillStyle = "rgba(59,130,246,0.14)";
+        ctx.strokeStyle = "#3b82f6";
+        ctx.lineWidth = Math.max(1.4, 0.18 * s);
+        ctx.beginPath();
+        roundRect(ctx, h.x, h.y, h.w, h.h, 0.28 * s);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     // 播放高亮
     if (options.activeNoteId != null) {
       for (const item of system.notes) {

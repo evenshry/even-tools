@@ -134,3 +134,32 @@ export interface RenderSettings {
   darkPaper: boolean;
   exportScale: number;
 }
+
+/**
+ * 谱面点击定位：从 ScoreCanvas 一路传到浮动工具的插入锚点。
+ * 只传 clientX/Y 只能把工具窗口挪过去，插入位置仍停在末尾 —— 必须把音乐位置一起传下来。
+ */
+export interface ScoreCursor {
+  voiceIndex: number;
+  measureIndex: number;
+  /** 命中的音符 id；-1 表示点在空白处 */
+  noteId: number;
+  /** 插入点在该小节的第几个音符之后（点音符=音符后，点空白=小节末） */
+  noteIndex: number;
+  /** 递增序号：同一位置重复点击也要让工具重新认领定位 */
+  seq: number;
+}
+
+/**
+ * 当前选中的音符（属性面板 / 方向键导航 / 选中高亮共用）。
+ * noteId 是主键（渲染器按 id 高亮），位置三元组用于方向键导航与面板定位。
+ * tune 每次 UPDATE_TUNE 都会 roundtrip，插入/删除音符后 id 会重排，
+ * 所以 AbcSheetGenerator 在 tune 变化时校验 id：仍在则按新位置刷新三元组，不在则清空选中。
+ */
+export interface SelectedNote {
+  noteId: number;
+  voiceIndex: number;
+  measureIndex: number;
+  /** 该音符在小节 notes 数组内的下标 */
+  noteIndex: number;
+}

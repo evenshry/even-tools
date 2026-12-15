@@ -7,8 +7,10 @@ import { dotFactor } from "./tokenizer";
 const STEP_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
 
 function accidentalToString(acc: number): string {
-  if (acc > 0) return "#".repeat(acc);
-  if (acc < 0) return "b".repeat(-acc);
+  // ABC 标准记号：^ 升、_ 降、= 还原。
+  // 旧实现输出 # / b，而 tokenizer 只认 ^/_/=，导致显式升降号经 roundtrip 全部丢失。
+  if (acc > 0) return "^".repeat(acc);
+  if (acc < 0) return "_".repeat(-acc);
   return "";
 }
 
@@ -109,7 +111,12 @@ function encodeSinglePitch(p: ScorePitch): string {
   let s = "";
   // 优先用显式记号（explicitAccidental 为 null 时用 effectiveAccidental）
   const acc = p.explicitAccidental !== null ? p.explicitAccidental : p.effectiveAccidental;
-  s += accidentalToString(acc);
+  // 显式还原号（用户主动选 ♮）：acc=0 但需要画出 "="，否则调号内的升/降音会被重新套上调号。
+  if (acc === 0 && p.explicitAccidental === 0 && p.showAccidental) {
+    s += "=";
+  } else {
+    s += accidentalToString(acc);
+  }
   s += STEP_LETTERS[p.step];
   // 八度：C4 = 中央 C = ABC 中音 c，C5 = c'，C3 = C,
   if (p.octave >= 5) {

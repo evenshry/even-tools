@@ -24,25 +24,37 @@ export function decodeHashToAbc(hashPart: string): string | null {
 export function buildShareUrl(abcText: string): string {
   const encoded = encodeAbcToHash(abcText);
   const base = window.location.origin + window.location.pathname;
-  return `${base}#/abc-sheet-generator?s=${encoded}`;
+  // 保留页面原本的 query（若有），不把它吞掉
+  return `${base}${window.location.search}#/abc-sheet-generator?s=${encoded}`;
 }
 
-/** 从当前 URL 读取 ?s= 参数（hash 路由的 query 部分） */
+/** 把 hash 拆成路径与 query，形如 #/abc-sheet-generator?s=xxx&foo=y */
+function splitHash(): { path: string; search: string } {
+  const raw = window.location.hash.replace(/^#/, "");
+  const q = raw.indexOf("?");
+  return q < 0 ? { path: raw, search: "" } : { path: raw.slice(0, q), search: raw.slice(q + 1) };
+}
+
+/** 从当前 URL 读取 s 参数（hash 路由的 query 部分），不要求 s 排在首位 */
 export function readShareUrl(): string | null {
-  const hash = window.location.hash;
-  // hash 形如 #/abc-sheet-generator?s=xxx&other=y
-  const idx = hash.indexOf("?s=");
-  if (idx < 0) return null;
-  const rest = hash.slice(idx + 3);
-  const end = rest.indexOf("&");
-  const part = end >= 0 ? rest.slice(0, end) : rest;
-  return decodeHashToAbc(part);
+  const { search } = splitHash();
+  if (!search) return null;
+  const s = new URLSearchParams(search).get("s");
+  if (!s) return null;
+  return decodeHashToAbc(s);
 }
 
-/** 把 ?s= 参数从 URL 移除（恢复后保持 URL 干净） */
+/** 把 s 参数从 URL 移除（恢复后保持 URL 干净），保留其他 query 参数 */
 export function clearShareParam() {
-  const hash = window.location.hash;
-  const cleaned = hash.replace(/\?s=[^&]*(&)?/, (_m, amp) => (amp ? "?" : ""));
-  const url = window.location.pathname + (cleaned || "#");
-  window.history.replaceState(null, "", url);
+  const { path, search } = splitHash();
+  const params = new URLSearchParams(search);
+  if (!params.has("s")) return;
+  params.delete("s");
+  const rest = params.toString();
+  const newHash = `${path}${rest ? `?${rest}` : ""}`;
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}${window.location.search}#${newHash}`,
+  );
 }

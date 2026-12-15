@@ -59,12 +59,20 @@ export function useDraftStorage(
   templateId: string | undefined,
   onRecover: (text: string, templateId?: string) => void,
 ): DraftRecovery {
-  const [hasDraft, setHasDraft] = useState<boolean>(() => readDraft() != null);
-  const [draft, setDraft] = useState<DraftSnapshot | null>(() => readDraft());
+  // 只读一次 localStorage：草稿快照同时决定 hasDraft / draft / timeAgo，避免两次读取拿到不同值
+  const [snapshot, setSnapshot] = useState<DraftSnapshot | null>(() => readDraft());
   const timerRef = useRef<number | null>(null);
+  /** 挂载时的 abcText：与之相同说明用户尚未编辑，绝不写草稿 */
+  const initialAbcRef = useRef(abcText);
+  /** 一旦用户真正编辑过就置位；之后即使撤销回初始内容也继续保存 */
+  const dirtyRef = useRef(false);
 
-  // debounce 存
+  // debounce 存：挂载时不跑，等用户真的改过内容才启动。
+  // 旧实现挂载即把「初始模板」写进草稿 key，600ms 后覆盖真草稿 ——
+  // 用户在恢复弹窗上犹豫超过 600ms，点「恢复草稿」拿到的就是模板。
   useEffect(() => {
+    if (!dirtyRef.current && abcText === initialAbcRef.current) return;
+    dirtyRef.current = true;
     if (timerRef.current != null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       try {
@@ -80,25 +88,26 @@ export function useDraftStorage(
   }, [abcText, templateId]);
 
   const recover = useCallback(() => {
-    const snap = readDraft();
+    const snap = snapshot ?? readDraft();
     if (!snap) return;
     onRecover(snap.abcText, snap.templateId);
-    // 恢复后清掉草稿（避免下次启动又弹）
+    // 把基准移到恢复后的内容：onRecover 引起的 abcText 变化不会再触发自动保存，
+    // 否则刚清掉的草稿 key 立刻被写回，下次启动又弹一次。
+    initialAbcRef.current = snap.abcText;
+    dirtyRef.current = false;
     clearDraftStorage();
-    setHasDraft(false);
-    setDraft(null);
-  }, [onRecover]);
+    setSnapshot(null);
+  }, [onRecover, snapshot]);
 
   const discard = useCallback(() => {
     clearDraftStorage();
-    setHasDraft(false);
-    setDraft(null);
+    setSnapshot(null);
   }, []);
 
   return {
-    hasDraft,
-    draft,
-    timeAgo: draft ? timeAgo(draft.savedAt) : "",
+    hasDraft: snapshot != null,
+    draft: snapshot,
+    timeAgo: snapshot ? timeAgo(snapshot.savedAt) : "",
     recover,
     discard,
   };

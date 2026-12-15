@@ -405,7 +405,10 @@ export function parseSingleVoice(
         continue;
       }
 
-      if (/[A-Ga-g]/.test(ch)) {
+      // 单音：字母开头，或显式升降号（^ _ =）开头。
+      // 旧判定只看 [A-Ga-g]，导致 ^C / _B / =C 的记号字符被当成"无法识别"跳过，
+      // 升降号全部丢失（和弦分支因从当前位置直接 readPitch 不受影响）。
+      if (/[A-Ga-g^_=]/.test(ch)) {
         const pitch = readPitch(line, i);
         if (!pitch.pitch) {
           i++;
@@ -481,8 +484,11 @@ export function parseSingleVoice(
 
   // —— 处理歌词 ——
   const lyrics: VoiceLyric[] = [];
-  let lyricNoteCursor = 0;
   for (let verseIdx = 0; verseIdx < block.lyricLines.length; verseIdx++) {
+    // 每个 verse 都从第一个音符开始绑定：ABC 里连续的 w: 行是同一段旋律的多个 verse。
+    // 旧实现把 cursor 放在循环外，第一个 verse 吃光音符后第二个 verse 音节全被截断丢弃，
+    // 于是「追加 verse」永远只剩第一行。
+    let lyricNoteCursor = 0;
     const lyricLine = block.lyricLines[verseIdx];
     const text = lyricLine.text;
     const syllables: LyricSyllable[] = [];

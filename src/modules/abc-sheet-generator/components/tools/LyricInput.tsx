@@ -3,9 +3,8 @@ import React, { useMemo, useState } from "react";
 import { Button, Input, Segmented, Space, Tag } from "antd";
 import { dispatchUpdateAbc } from "@/modules/abc-sheet-generator/store/tuneStore";
 import { useActiveVoice, useActiveMeasures } from "./shared";
-import { splitVoiceBlocks } from "@/modules/abc-sheet-generator/utils/splitter";
 import { abcStringify } from "@/modules/abc-sheet-generator/utils/abcStringify";
-import type { Tune } from "@/modules/abc-sheet-generator/types";
+import type { Tune, VoiceLyric, LyricSyllable } from "@/modules/abc-sheet-generator/types";
 
 interface Props {
   tune: Tune;
@@ -30,22 +29,32 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
 
   const apply = () => {
     const trimmed = text.trim();
+    const existing = tune.voices[activeVoiceIndex]?.lyrics ?? [];
+    let nextLyrics: VoiceLyric[];
+
     if (!trimmed) {
-      // 空 → 清空当前声部歌词（重新 parse 会自动覆盖）
-      // 简单方案：重写原 abcText 去掉当前声部所有 w: 行
-      // 我们走 dispatchUpdateTune + abcStringify 更安全
-      dispatchUpdateAbc(rebuildAbcWithoutVoiceLyrics(tune));
-      return;
+      // 输入为空 → 只清空当前声部的歌词，其他声部不动
+      nextLyrics = [];
+    } else {
+      const newVerse: VoiceLyric = {
+        verse: insertMode === "append" ? existing.length + 1 : 1,
+        syllables: parseSyllables(trimmed),
+        raw: trimmed,
+      };
+      nextLyrics = insertMode === "append" ? [...existing, newVerse] : [newVerse];
     }
 
-    // w: 后面跟 syllables： "闪-烁 的 星" 按空格/连字符切 syllable
-    const newLyricLine = `w: ${trimmed}`;
-
-    // 简单方案：用 splitter 拿到 source，定位到对应 voice block，加/替换 w: 行
-    // 但我们没有原始 source 了（UPDATE_TUNE 后 abcStringify 会重写）
-    // 所以用 abcStringify → parseAbc 闭环：当前 tune → 改写 abcText → parse
-    const rawAbc = reconstructAbc(tune, activeVoiceIndex, newLyricLine, insertMode === "append");
-    dispatchUpdateAbc(rawAbc);
+    // 改权威模型 → stringify → UPDATE_ABC → parseAbc 闭环。
+    // 旧实现手工拼 w: 行，但 splitter 把 w: 收进 lyricLines、重建时只读 musicLines，
+    // 于是每次「应用」都把已有歌词全丢掉，追加模式自然退化成覆盖。
+    const nextTune: Tune = {
+      ...tune,
+      voices: tune.voices.map((v, i) =>
+        i === activeVoiceIndex ? { ...v, lyrics: nextLyrics } : v,
+      ),
+    };
+    dispatchUpdateAbc(abcStringify(nextTune));
+    setText("");
   };
 
   return (
@@ -125,58 +134,24 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
   );
 };
 
-// —— 内部工具：用 splitter/abcStringify 的 API 把歌词行插到对应 voice block 后再重新 parse
-
-function rebuildAbcWithoutVoiceLyrics(tune: Tune): string {
-  // 简单粗暴：abcStringify 不输出歌词（因为 tune.voices[].lyrics 还在）
-  // 所以我们用 rebuildAbc 走通用路径，传空 w: 或直接过滤
-  return reconstructAbc(tune, 0, "", false);
-}
-
-function reconstructAbc(
-  tune: Tune,
-  voiceIdx: number,
-  newLyricLine: string,
-  append: boolean,
-): string {
-  // abcStringify 目前不输出歌词，所以我们先拿到它的结果，再手工拼 w: 行
-  // 这不是最优但最可靠的方式
-  const base = abcStringify(tune);
-
-  // 用 splitter 找到目标 voice block 的末尾插入点
-  const { globalHeader, blocks } = splitVoiceBlocks(base);
-  if (blocks.length > voiceIdx) {
-    const block = blocks[voiceIdx];
-    // 过滤掉已有的 w: 行（replace 模式）
-    const nonLyricMusic = block.musicLines.filter((l) => !/^\s*w\s*:/i.test(l.text));
-    const extraLines = append && newLyricLine
-      ? [{ text: newLyricLine, lineNo: 0 }]
-      : newLyricLine
-        ? [{ text: newLyricLine, lineNo: 0 }]
-        : [];
-    block.musicLines = [...nonLyricMusic, ...extraLines];
-  }
-
-  // 重建 source
-  const lines: string[] = [];
-  for (const h of globalHeader) {
-    if (/^V\s*:/i.test(`${h.field}:${h.value}`)) continue; // 全局 header 没有 V:，跳过
-    lines.push(`${h.field}:${h.value}`);
-  }
-  for (const block of blocks) {
-    if (block.headerLines.length > 0) {
-      const vline = block.headerLines.find((h) => /^V$/i.test(h.field));
-      if (vline) lines.push(`V:${vline.value}`);
-      for (const h of block.headerLines) {
-        if (/^V$/i.test(h.field)) continue;
-        lines.push(`${h.field}:${h.value}`);
-      }
+// —— 内部工具：把用户输入的歌词切成 syllables ——
+// 口径与 voiceParser 一致：空格/连字符切音节；独立的 "-" / "_" 或词尾 "_" 表示延长，
+// 延长记号归到前一个音节，不单独占一个音符。
+function parseSyllables(input: string): LyricSyllable[] {
+  const result: LyricSyllable[] = [];
+  for (const chunk of input.trim().split(/\s+/).filter(Boolean)) {
+    if (chunk === "-" || chunk === "_") {
+      if (result.length > 0) result[result.length - 1].extension = true;
+      continue;
     }
-    for (const ml of block.musicLines) {
-      lines.push(ml.text);
+    for (const raw of chunk.split("-").filter(Boolean)) {
+      const extension = raw.endsWith("_");
+      const word = extension ? raw.slice(0, -1) : raw;
+      if (!word && !extension) continue;
+      result.push({ text: word, extension, noteIndex: result.length });
     }
   }
-  return lines.join("\n");
+  return result;
 }
 
 export default LyricInput;

@@ -8,7 +8,7 @@ import NotePicker from "@/modules/abc-sheet-generator/components/tools/NotePicke
 import ChordPalette from "@/modules/abc-sheet-generator/components/tools/ChordPalette";
 import LyricInput from "@/modules/abc-sheet-generator/components/tools/LyricInput";
 import PitchPicker from "@/modules/abc-sheet-generator/components/tools/PitchPicker";
-import type { Tune } from "@/modules/abc-sheet-generator/types";
+import type { ScoreCursor, Tune } from "@/modules/abc-sheet-generator/types";
 
 interface Props {
   tune: Tune;
@@ -16,6 +16,7 @@ interface Props {
   onActiveVoiceChange: (idx: number) => void;
   floatAnchor: { x: number; y: number };
   onFloatAnchorChange: (anchor: { x: number; y: number }) => void;
+  scoreCursor: ScoreCursor | null;
 }
 
 const METER_OPTIONS = [
@@ -34,8 +35,16 @@ const InlineModePanel: React.FC<Props> = ({
   activeVoiceIndex,
   onActiveVoiceChange,
   floatAnchor,
+  scoreCursor,
 }) => {
   const [activeFloat, setActiveFloat] = useState<"note" | "chord" | "lyric" | "piano" | null>(null);
+
+  // 点谱面时若没有打开任何工具，自动弹出音符工具 —— 让「点哪插哪」一步到位。
+  // 已打开某工具时不打断用户当前工作流（例如正在标和弦）。
+  useEffect(() => {
+    if (scoreCursor == null) return;
+    setActiveFloat((cur) => (cur === null ? "note" : cur));
+  }, [scoreCursor]);
 
   // 速度输入：本地草稿态（输入过程不提交，blur / Enter 才落库，避免逐字符触发解析与历史快照）
   const [tempoDraft, setTempoDraft] = useState(String(tune.tempo));
@@ -227,6 +236,7 @@ const InlineModePanel: React.FC<Props> = ({
             tune={tune}
             activeVoiceIndex={activeVoiceIndex}
             onActiveVoiceChange={onActiveVoiceChange}
+            scoreCursor={scoreCursor}
             compact
           />
         </FloatWrap>
@@ -237,6 +247,7 @@ const InlineModePanel: React.FC<Props> = ({
             tune={tune}
             activeVoiceIndex={activeVoiceIndex}
             onActiveVoiceChange={onActiveVoiceChange}
+            scoreCursor={scoreCursor}
             compact
           />
         </FloatWrap>
@@ -257,6 +268,7 @@ const InlineModePanel: React.FC<Props> = ({
             tune={tune}
             activeVoiceIndex={activeVoiceIndex}
             onActiveVoiceChange={onActiveVoiceChange}
+            scoreCursor={scoreCursor}
           />
         </FloatWrap>
       )}

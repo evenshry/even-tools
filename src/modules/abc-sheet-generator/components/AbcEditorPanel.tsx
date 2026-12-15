@@ -1,7 +1,7 @@
 // AbcEditorPanel — 模式路由器（三种模式 + 共享错误 Alert + 统计）
 import React, { useRef } from "react";
 import { Alert, Card, Descriptions, Segmented, Tag } from "antd";
-import type { ParseIssue, Tune } from "@/modules/abc-sheet-generator/types";
+import type { ParseIssue, ScoreCursor, Tune } from "@/modules/abc-sheet-generator/types";
 import type { ScoreTemplate } from "@/modules/abc-sheet-generator/data/templates";
 import CodeModePanel from "./CodeModePanel";
 import TimelineModePanel from "./TimelineModePanel";
@@ -27,6 +27,8 @@ interface AbcEditorPanelProps {
   onModeChange: (mode: Mode) => void;
   floatAnchor: { x: number; y: number };
   onFloatAnchorChange: (anchor: { x: number; y: number }) => void;
+  /** 谱面点击定位锚点（传到浮动工具，决定插入位置） */
+  scoreCursor: ScoreCursor | null;
 }
 
 function formatDuration(quarters: number, bpm: number): string {
@@ -58,6 +60,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   onModeChange,
   floatAnchor,
   onFloatAnchorChange,
+  scoreCursor,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -181,6 +184,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
           onActiveVoiceChange={onActiveVoiceChange}
           floatAnchor={floatAnchor}
           onFloatAnchorChange={onFloatAnchorChange}
+          scoreCursor={scoreCursor}
         />
       )}
       {mode === "timeline" && (

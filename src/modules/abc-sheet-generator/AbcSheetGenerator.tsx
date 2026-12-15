@@ -9,7 +9,9 @@ import { scoreTemplates } from "@/modules/abc-sheet-generator/data/templates";
 import { useHotkeys } from "@/modules/abc-sheet-generator/hooks/useHotkeys";
 import { useDraftStorage } from "@/modules/abc-sheet-generator/hooks/useDraftStorage";
 import { useTuneStore } from "@/modules/abc-sheet-generator/store/tuneStore";
-import type { RenderSettings, Tune } from "@/modules/abc-sheet-generator/types";
+import type { RenderSettings, ScoreCursor, SelectedNote, Tune } from "@/modules/abc-sheet-generator/types";
+import ElementPropertiesPanel from "@/modules/abc-sheet-generator/components/ElementPropertiesPanel";
+import { locateById, moveSelection } from "@/modules/abc-sheet-generator/utils/selectionNav";
 import { ScorePlayer, TIMBRES, type PlayHandlers, type PlayOpts } from "@/modules/abc-sheet-generator/utils/playback";
 import { buildShareUrl, clearShareParam, readShareUrl } from "@/modules/abc-sheet-generator/utils/urlHash";
 import "@/modules/abc-sheet-generator/AbcSheetGenerator.scss";
@@ -52,7 +54,13 @@ const AbcSheetGenerator = () => {
   const [currentBeat, setCurrentBeat] = useState(0);
   const [mode, setMode] = useState<"inline" | "timeline" | "code">("inline");
   const [floatAnchor, setFloatAnchor] = useState<{ x: number; y: number }>({ x: 50, y: 230 });
+  /** 谱面点击锚点：工具窗口跟过去的同时，插入位置也要跟过去 */
+  const [scoreCursor, setScoreCursor] = useState<ScoreCursor | null>(null);
+  const cursorSeqRef = useRef(0);
   const [ctxMenu, setCtxMenu] = useState<CanvasContextMenuState | null>(null);
+  /** 当前选中的音符：左键点谱面置位，属性面板/方向键共用 */
+  const [selected, setSelected] = useState<SelectedNote | null>(null);
+  const [propsPanelOpen, setPropsPanelOpen] = useState(true);
 
   const playerRef = useRef<ScorePlayer | null>(null);
   const bpmRef = useRef(bpm);
@@ -81,6 +89,12 @@ const AbcSheetGenerator = () => {
   useEffect(() => { voiceMutesRef.current = voiceMutes; }, [voiceMutes]);
   useEffect(() => { metronomeOnRef.current = metronomeOn; }, [metronomeOn]);
   useEffect(() => { tuneRef.current = tune; }, [tune]);
+
+  // 属性修改会触发 UPDATE_TUNE → roundtrip 重排 note id。
+  // 选中态以 id 为主键，id 还在就按最新位置刷新三元组；被删/被替换则清空。
+  useEffect(() => {
+    setSelected((prev) => (prev ? locateById(tune, prev.noteId) : null));
+  }, [tune]);
 
   // 声部数量变化时，自动初始化音量数组（tune 切模板时）
   useEffect(() => {
@@ -153,15 +167,38 @@ const AbcSheetGenerator = () => {
     },
   ]);
 
+  // —— 方向键导航选中音符（仅可视化模式 + 有选中 + 焦点不在输入框）——
+  useEffect(() => {
+    if (!selected || mode !== "inline") return;
+    const onKey = (e: KeyboardEvent) => {
+      const dir =
+        e.key === "ArrowLeft" ? "left" :
+        e.key === "ArrowRight" ? "right" :
+        e.key === "ArrowUp" ? "up" :
+        e.key === "ArrowDown" ? "down" : null;
+      if (!dir || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return;
+      const next = moveSelection(tuneRef.current, selected, dir);
+      if (next) {
+        e.preventDefault();
+        setSelected(next);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, mode]);
+
   // —— localStorage 草稿 ——
   const { hasDraft, draft, timeAgo, recover, discard } = useDraftStorage(
     abcText,
     templateId,
-    useCallback((text, tpl) => {
+    useCallback((text) => {
+      // 恢复的一定是「用户改过的文本」，不是重新加载模板原文。
+      // 草稿里的 templateId 只标记来源；拿它去 loadTemplate 会把编辑内容整个丢掉。
       stopPlayback();
-      if (tpl) loadTemplate(tpl);
-      else updateAbc(text);
-    }, [loadTemplate, stopPlayback, updateAbc]),
+      updateAbc(text);
+    }, [stopPlayback, updateAbc]),
   );
 
   // —— 启动时：URL hash 优先恢复曲谱（优先级高于草稿；先于草稿 effect 声明）——
@@ -420,12 +457,14 @@ const AbcSheetGenerator = () => {
     onModeChange: setMode,
     floatAnchor,
     onFloatAnchorChange: setFloatAnchor,
+    scoreCursor,
   };
 
   const canvasProps = {
     tune,
     settings,
     activeNoteId,
+    selectedNoteId: mode === "inline" ? (selected?.noteId ?? null) : null,
     playing,
     bpm,
     loop,
@@ -463,8 +502,41 @@ const AbcSheetGenerator = () => {
       }),
     onMetronomeChange: setMetronomeOn,
     onSeekBeat: handleSeekBeat,
-    onNoteClick: (info: { clientX: number; clientY: number }) =>
-      setFloatAnchor({ x: info.clientX, y: info.clientY }),
+    onNoteClick: (info: {
+      noteId: number;
+      measureIndex: number;
+      voiceIndex: number;
+      clientX: number;
+      clientY: number;
+    }) => {
+      setFloatAnchor({ x: info.clientX, y: info.clientY });
+      setActiveVoiceIndex(info.voiceIndex);
+      // 点音符 → 置为选中（属性面板随后显示）；点空白 → 清空选中。
+      if (info.noteId > 0) {
+        const measure = tuneRef.current.voices[info.voiceIndex]?.measures[info.measureIndex];
+        const idx = measure ? measure.notes.findIndex((n) => n.id === info.noteId) : -1;
+        if (idx >= 0) {
+          setSelected({ noteId: info.noteId, voiceIndex: info.voiceIndex, measureIndex: info.measureIndex, noteIndex: idx });
+          setPropsPanelOpen(true);
+        }
+      } else {
+        setSelected(null);
+      }
+      // 点音符 → 插到它后面；点空白 → 插到该小节末尾。
+      // 旧实现只挪工具窗口，noteId/measureIndex/voiceIndex 全丢，插入永远落末尾。
+      const measure = tuneRef.current.voices[info.voiceIndex]?.measures[info.measureIndex];
+      const noteIndex =
+        info.noteId > 0 && measure
+          ? Math.max(0, measure.notes.findIndex((n) => n.id === info.noteId)) + 1
+          : (measure?.notes.length ?? 0);
+      setScoreCursor({
+        voiceIndex: info.voiceIndex,
+        measureIndex: info.measureIndex,
+        noteId: info.noteId,
+        noteIndex,
+        seq: ++cursorSeqRef.current,
+      });
+    },
     onContextMenu: (info: CanvasContextMenuState) => setCtxMenu(info),
   };
 
@@ -494,21 +566,35 @@ const AbcSheetGenerator = () => {
 
         {/* Inline 模式：顶栏全宽 + Canvas 全宽（编辑器面板隐藏到顶栏里） */}
         {mode === "inline" && (
-          <div className="abc-sheet-generator__grid abc-sheet-generator__grid--full">
-            <AbcEditorPanel {...editorPanelProps} />
-            <ScoreCanvas {...canvasProps} />
-          </div>
-        )}
-
-        {/* Timeline 模式：Timeline 三栏 + Canvas 预览（隐藏 RenderSettings） */}
-        {mode === "timeline" && (
-          <div className="abc-sheet-generator__grid">
-            <div className="abc-sheet-generator__col">
+          <>
+            <div className="abc-sheet-generator__grid abc-sheet-generator__grid--full">
               <AbcEditorPanel {...editorPanelProps} />
-            </div>
-            <div className="abc-sheet-generator__col">
               <ScoreCanvas {...canvasProps} />
             </div>
+            {selected && propsPanelOpen && (
+              <ElementPropertiesPanel
+                tune={tune}
+                selected={selected}
+                onSelect={setSelected}
+                onClose={() => setPropsPanelOpen(false)}
+              />
+            )}
+            {selected && !propsPanelOpen && (
+              <button
+                className="abc-element-props__reopen"
+                onClick={() => setPropsPanelOpen(true)}
+              >
+                ⚙ 元素属性
+              </button>
+            )}
+          </>
+        )}
+
+        {/* Timeline 模式：Timeline 三栏在上 + Canvas 预览在下（整行全宽） */}
+        {mode === "timeline" && (
+          <div className="abc-sheet-generator__stack">
+            <AbcEditorPanel {...editorPanelProps} />
+            <ScoreCanvas {...canvasProps} />
           </div>
         )}
 

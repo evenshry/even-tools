@@ -16,6 +16,8 @@ export interface DrawOptions {
   showNoteNames: boolean;
   showMeasureNumbers: boolean;
   activeNoteId?: number | null;
+  /** 当前选中的音符 id：画方框高亮，区别于播放高亮的圆形 */
+  selectedNoteId?: number | null;
   /** 解析错误，drawScore 会在坏小节画红框 */
   issues?: import("@/modules/abc-sheet-generator/types").ParseIssue[];
 }
