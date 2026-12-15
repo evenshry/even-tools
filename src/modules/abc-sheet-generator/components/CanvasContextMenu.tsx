@@ -1,7 +1,9 @@
 // CanvasContextMenu — Canvas / Timeline 右键菜单
+// 所有操作只改 measures[].notes（abcStringify / 渲染的权威源），
+// UPDATE_TUNE 内部会 roundtrip 重同步 voice.notes，无需手工双写。
 import React, { useEffect, useRef, useState } from "react";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
-import type { Tune } from "@/modules/abc-sheet-generator/types";
+import type { ScoreMeasure, ScoreNote, Tune, Voice } from "@/modules/abc-sheet-generator/types";
 
 export interface CanvasContextMenuState {
   clientX: number;
@@ -17,7 +19,55 @@ interface Props {
   onClose: () => void;
 }
 
-const CanvasContextMenu: React.FC<Props> = ({ state, tune: _tune, onClose }) => {
+/** 在 immer draft 内取全局唯一的新 note id（扫描所有声部、所有数据源） */
+function nextNoteIdDraft(draft: Tune): number {
+  let mx = 0;
+  for (const v of draft.voices) {
+    for (const n of v.notes) mx = Math.max(mx, n.id);
+    for (const m of v.measures) for (const n of m.notes) mx = Math.max(mx, n.id);
+  }
+  if (draft.notes) for (const n of draft.notes) mx = Math.max(mx, n.id);
+  return mx + 1;
+}
+
+/** 构造一个占满整小节的休止符 */
+function makeWholeRest(id: number, m: ScoreMeasure, chordSymbol = ""): ScoreNote {
+  return {
+    id,
+    isRest: true,
+    wholeMeasureRest: true,
+    pitches: [],
+    duration: m.beats,
+    dots: 0,
+    tupletId: null,
+    tupletIndex: 0,
+    chordSymbol,
+    tieToNext: false,
+    slurStart: false,
+    slurEnd: false,
+    start: m.start,
+    measureIndex: m.index,
+  };
+}
+
+/** 重排一个声部：小节 index/start 连续化 + 小节内音符 start 累计 + measureIndex 回写 */
+function reflowVoice(v: Voice) {
+  let cursor = 0;
+  v.measures.forEach((m, i) => {
+    m.index = i;
+    m.start = cursor;
+    cursor += m.beats;
+    let inner = m.start;
+    for (const n of m.notes) {
+      n.measureIndex = i;
+      n.start = inner;
+      inner += n.duration;
+    }
+  });
+  v.totalQuarters = cursor;
+}
+
+const CanvasContextMenu: React.FC<Props> = ({ state, onClose }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -46,55 +96,81 @@ const CanvasContextMenu: React.FC<Props> = ({ state, tune: _tune, onClose }) => 
 
   if (!state) return null;
 
-  const { voiceIndex, measureIndex, hitNoteId } = state;
+  const { voiceIndex: rawVoiceIndex, measureIndex, hitNoteId } = state;
+  // voiceIndex 缺省时按 0（单声部/空白处右键）
+  const voiceIndex = rawVoiceIndex ?? 0;
   const ctxLabel = hitNoteId
     ? `音符 ID ${hitNoteId}`
     : measureIndex !== undefined
     ? `第 ${measureIndex + 1} 小节`
     : "曲谱";
 
-  const doDeleteMeasure = () => {
-    if (voiceIndex === undefined || measureIndex === undefined) return;
-    dispatchUpdateTune((draft) => {
-      const v = draft.voices[voiceIndex];
-      // 删掉本小节的 notes 和 measures 条目
-      v.notes = v.notes.filter((n) => n.measureIndex !== measureIndex);
-      // 重排后续 measureIndex / start
-      v.notes.forEach((n) => {
-        if (n.measureIndex > measureIndex) n.measureIndex -= 1;
-      });
-      if (v.measures[measureIndex]) v.measures.splice(measureIndex, 1);
-      v.measures.forEach((m, i) => { m.index = i; });
-    });
-    onClose();
-  };
-
-  const doClearMeasure = () => {
-    if (voiceIndex === undefined || measureIndex === undefined) return;
-    dispatchUpdateTune((draft) => {
-      const v = draft.voices[voiceIndex];
-      v.notes = v.notes.filter((n) => n.measureIndex !== measureIndex);
-    });
-    onClose();
-  };
-
+  // 删除音符 → 用同时值休止符原位替换（保持后面音符 start/对位不变）
   const doDeleteNote = () => {
     if (hitNoteId === undefined) return;
     dispatchUpdateTune((draft) => {
       for (const v of draft.voices) {
-        v.notes = v.notes.filter((n) => n.id !== hitNoteId);
+        for (const m of v.measures) {
+          const idx = m.notes.findIndex((n) => n.id === hitNoteId);
+          if (idx >= 0) {
+            const orig = m.notes[idx];
+            m.notes[idx] = {
+              ...orig,
+              isRest: true,
+              wholeMeasureRest: false,
+              pitches: [],
+              slurStart: false,
+              slurEnd: false,
+              tieToNext: false,
+            };
+          }
+        }
       }
     });
     onClose();
   };
 
-  const doInsertChord = (chord: string) => {
-    if (voiceIndex === undefined || measureIndex === undefined) return;
+  // 清空小节 → 整小节休止符
+  const doClearMeasure = () => {
+    if (measureIndex === undefined) return;
     dispatchUpdateTune((draft) => {
       const v = draft.voices[voiceIndex];
-      // 找到本小节第一个 note 塞 chordSymbol
-      const first = v.notes.find((n) => n.measureIndex === measureIndex);
-      if (first) first.chordSymbol = chord;
+      const m = v?.measures[measureIndex];
+      if (!m) return;
+      const hadChord = m.notes.find((n) => n.chordSymbol)?.chordSymbol ?? "";
+      m.notes = [makeWholeRest(nextNoteIdDraft(draft), m, hadChord)];
+      reflowVoice(v);
+    });
+    onClose();
+  };
+
+  // 删除整个小节 → 对所有声部删除（小节是共享时间轴，删一个声部会让对位错位）
+  const doDeleteMeasure = () => {
+    if (measureIndex === undefined) return;
+    dispatchUpdateTune((draft) => {
+      for (const v of draft.voices) {
+        if (!v.measures[measureIndex]) continue;
+        v.measures.splice(measureIndex, 1);
+        reflowVoice(v);
+      }
+    });
+    onClose();
+  };
+
+  // 在指定声部的小节插入和弦：有音符 → 打在第一个音符上；空小节 → 插整小节休止符承载和弦
+  const doInsertChord = (chord: string) => {
+    if (measureIndex === undefined) return;
+    dispatchUpdateTune((draft) => {
+      const v = draft.voices[voiceIndex];
+      const m = v?.measures[measureIndex];
+      if (!m) return;
+      if (m.notes.length > 0) {
+        for (const n of m.notes) n.chordSymbol = "";
+        m.notes[0].chordSymbol = chord;
+      } else {
+        m.notes = [makeWholeRest(nextNoteIdDraft(draft), m, chord)];
+      }
+      reflowVoice(v);
     });
     onClose();
   };
@@ -116,7 +192,7 @@ const CanvasContextMenu: React.FC<Props> = ({ state, tune: _tune, onClose }) => 
         <>
           <div className="abc-context-menu__section">音符操作</div>
           <div className="abc-context-menu__item danger" onClick={doDeleteNote}>
-            🗑 删除该音符
+            🗑 删除该音符（变为等时值休止符）
           </div>
         </>
       )}
@@ -125,10 +201,10 @@ const CanvasContextMenu: React.FC<Props> = ({ state, tune: _tune, onClose }) => 
         <>
           <div className="abc-context-menu__section">第 {measureIndex + 1} 小节</div>
           <div className="abc-context-menu__item" onClick={doClearMeasure}>
-            🧹 清空小节内音符
+            🧹 清空小节（整小节休止符）
           </div>
           <div className="abc-context-menu__item danger" onClick={doDeleteMeasure}>
-            🗑 删除整个小节
+            🗑 删除整个小节（所有声部）
           </div>
 
           <div className="abc-context-menu__section">插入和弦</div>
@@ -156,4 +232,5 @@ const CanvasContextMenu: React.FC<Props> = ({ state, tune: _tune, onClose }) => 
   );
 };
 
+export { nextNoteIdDraft as nextNoteId, makeWholeRest, reflowVoice };
 export default CanvasContextMenu;

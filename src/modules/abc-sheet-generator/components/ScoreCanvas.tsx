@@ -94,6 +94,8 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   const layoutRef = useRef<import("@/modules/abc-sheet-generator/utils/renderer/layout").ScoreLayout | null>(null);
   const [size, setSize] = useState({ width: settings.pageWidth, height: 480 });
   const [zoom, setZoom] = useState(1);
+  // 进度条拖拽中的本地 scrub 值（松手才真正 seek，避免拖动过程中反复重启播放）
+  const [scrubValue, setScrubValue] = useState<number | null>(null);
 
   const drawOptions = useMemo<DrawOptions>(
     () => ({
@@ -409,16 +411,26 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
       <div className="abc-preview__p2">
         <Row gutter={[8, 8]} align="middle">
           <Col flex="auto">
-            {/* 进度条 */}
+            {/* 进度条：拖动仅本地预览，onChangeComplete（antd v6）才触发 seek */}
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Tag style={{ margin: 0 }}>{currentBeat.toFixed(1)} / {tune.totalQuarters.toFixed(0)} beat</Tag>
+              <Tag style={{ margin: 0 }}>
+                {(scrubValue != null
+                  ? (scrubValue / 100) * tune.totalQuarters
+                  : currentBeat
+                ).toFixed(1)}{" "}
+                / {tune.totalQuarters.toFixed(0)} beat
+              </Tag>
               <Slider
-                disabled={!playing && playbackProgress === 0}
                 min={0}
                 max={100}
-                value={Math.round(playbackProgress * 100)}
-                onChange={(v) => onSeekBeat((v / 100) * tune.totalQuarters)}
+                value={scrubValue ?? Math.round(playbackProgress * 100)}
+                onChange={(v) => setScrubValue(v as number)}
+                onChangeComplete={(v) => {
+                  setScrubValue(null);
+                  onSeekBeat(((v as number) / 100) * tune.totalQuarters);
+                }}
                 style={{ flex: 1 }}
+                tooltip={{ open: false }}
               />
             </div>
           </Col>

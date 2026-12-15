@@ -448,9 +448,9 @@ export function layoutSingleVoice(
       const bottomY = Math.max(...item.absYs, item.stemEndY);
       item.hit = {
         id: item.note.id,
-        x: item.x - 1.35 * s,
+        x: item.x - 1.5 * s,
         y: topY - 1.1 * s,
-        w: 2.7 * s,
+        w: 3.0 * s,
         h: bottomY - topY + 2.2 * s,
       };
       allHits.push(item.hit);

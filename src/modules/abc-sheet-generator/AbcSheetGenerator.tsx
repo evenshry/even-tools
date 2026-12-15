@@ -9,8 +9,8 @@ import { scoreTemplates } from "@/modules/abc-sheet-generator/data/templates";
 import { useHotkeys } from "@/modules/abc-sheet-generator/hooks/useHotkeys";
 import { useDraftStorage } from "@/modules/abc-sheet-generator/hooks/useDraftStorage";
 import { useTuneStore } from "@/modules/abc-sheet-generator/store/tuneStore";
-import type { RenderSettings } from "@/modules/abc-sheet-generator/types";
-import { ScorePlayer, TIMBRES } from "@/modules/abc-sheet-generator/utils/playback";
+import type { RenderSettings, Tune } from "@/modules/abc-sheet-generator/types";
+import { ScorePlayer, TIMBRES, type PlayHandlers, type PlayOpts } from "@/modules/abc-sheet-generator/utils/playback";
 import { buildShareUrl, clearShareParam, readShareUrl } from "@/modules/abc-sheet-generator/utils/urlHash";
 import "@/modules/abc-sheet-generator/AbcSheetGenerator.scss";
 
@@ -62,6 +62,15 @@ const AbcSheetGenerator = () => {
   const voiceSolosRef = useRef(voiceSolos);
   const voiceMutesRef = useRef(voiceMutes);
   const metronomeOnRef = useRef(metronomeOn);
+  const tuneRef = useRef(tune);
+  /** 最近一次播放的 {tune, opts, handlers}，seek / 参数变化重播时复用 */
+  const lastPlayRef = useRef<{ tune: Tune; opts: PlayOpts; handlers: PlayHandlers } | null>(null);
+  /** 播放刚启动时跳过一次“参数变化重播”effect */
+  const skipRestartRef = useRef(false);
+  /** URL 分享恢复完成标记（优先级高于草稿弹窗） */
+  const shareRestoredRef = useRef(false);
+  /** 挂载时的 abcText（草稿与挂载内容相同则不弹恢复框） */
+  const mountAbcRef = useRef(abcText);
 
   // ref 同步（每次 setState 时）
   useEffect(() => { bpmRef.current = bpm; }, [bpm]);
@@ -71,6 +80,7 @@ const AbcSheetGenerator = () => {
   useEffect(() => { voiceSolosRef.current = voiceSolos; }, [voiceSolos]);
   useEffect(() => { voiceMutesRef.current = voiceMutes; }, [voiceMutes]);
   useEffect(() => { metronomeOnRef.current = metronomeOn; }, [metronomeOn]);
+  useEffect(() => { tuneRef.current = tune; }, [tune]);
 
   // 声部数量变化时，自动初始化音量数组（tune 切模板时）
   useEffect(() => {
@@ -80,7 +90,7 @@ const AbcSheetGenerator = () => {
     if (voiceSolos.length !== n) setVoiceSolos(Array(n).fill(false));
   }, [tune.voices.length]);
 
-  // master volume 实时传 player
+  // master volume 实时传 player（不需要重播）
   useEffect(() => {
     playerRef.current?.setMasterVolume(masterVolume);
   }, [masterVolume]);
@@ -96,8 +106,23 @@ const AbcSheetGenerator = () => {
     return { errors, warnings, total: tune.issues.length };
   }, [tune.issues]);
 
+  const getPlayer = useCallback(() => {
+    if (!playerRef.current) playerRef.current = new ScorePlayer();
+    return playerRef.current;
+  }, []);
+
+  const stopPlayback = useCallback(() => {
+    playerRef.current?.stop();
+    setPlaying(false);
+    setActiveNoteId(null);
+    lastPlayRef.current = null;
+  }, []);
+
   const handleShare = useCallback(() => {
     const url = buildShareUrl(abcText);
+    if (url.length > 8000) {
+      message.warning("曲谱内容较长，分享链接可能被部分聊天工具截断；建议改用「下载 .abc」分享文件", 4);
+    }
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(
         () => message.success("分享链接已复制到剪贴板"),
@@ -136,13 +161,14 @@ const AbcSheetGenerator = () => {
       stopPlayback();
       if (tpl) loadTemplate(tpl);
       else updateAbc(text);
-    }, [loadTemplate, updateAbc]),
+    }, [loadTemplate, stopPlayback, updateAbc]),
   );
 
-  // —— 启动时：URL hash 优先恢复曲谱（优先级高于草稿）——
+  // —— 启动时：URL hash 优先恢复曲谱（优先级高于草稿；先于草稿 effect 声明）——
   useEffect(() => {
     const shared = readShareUrl();
     if (shared != null) {
+      shareRestoredRef.current = true;
       stopPlayback();
       updateAbc(shared);
       clearShareParam();
@@ -151,9 +177,15 @@ const AbcSheetGenerator = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 启动时弹恢复 Modal（只第一次）
+  // 启动时弹恢复 Modal（只第一次；分享恢复过、或草稿与挂载内容相同时不弹）
   useEffect(() => {
+    if (shareRestoredRef.current) return;
     if (hasDraft && draft) {
+      if (draft.abcText === mountAbcRef.current) {
+        // 草稿就是当前初始内容（例如上次什么都没改），无需打扰用户
+        discard();
+        return;
+      }
       Modal.confirm({
         title: "发现未保存的草稿",
         content: (
@@ -179,25 +211,10 @@ const AbcSheetGenerator = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const getPlayer = useCallback(() => {
-    if (!playerRef.current) playerRef.current = new ScorePlayer();
-    return playerRef.current;
-  }, []);
-
-  const stopPlayback = useCallback(() => {
-    playerRef.current?.stop();
-    setPlaying(false);
-    setActiveNoteId(null);
-  }, []);
-
   useEffect(() => {
     setBpm(tune.tempo);
     bpmRef.current = tune.tempo;
   }, [tune.tempo]);
-
-  useEffect(() => {
-    loopRef.current = loop;
-  }, [loop]);
 
   useEffect(() => {
     return () => {
@@ -206,68 +223,135 @@ const AbcSheetGenerator = () => {
     };
   }, []);
 
-  const handleTextChange = (value: string) => {
-    updateAbc(value);
-    if (playing) stopPlayback();
-  };
+  /** 用当前 UI 状态构造播放参数（可带起始 beat） */
+  const buildPlayOpts = useCallback((startBeat: number | null): PlayOpts => {
+    const t = tuneRef.current;
+    return {
+      bpm: bpmRef.current,
+      timbre: TIMBRES[timbreRef.current] ?? TIMBRES[0],
+      voiceVolumes: voiceVolumesRef.current,
+      voiceSolos: voiceSolosRef.current,
+      voiceMutes: voiceMutesRef.current,
+      metronome: metronomeOnRef.current,
+      metronomeVolume: 0.2,
+      beatsPerMeasure: Math.round(((t.meterNumerator || 4) * 4) / (t.meterDenominator || 4)),
+      range: startBeat != null ? { startBeat, endBeat: t.totalQuarters } : null,
+    };
+  }, []);
 
-  const handleTemplateChange = (id: string) => {
-    stopPlayback();
-    loadTemplate(id);
-  };
+  /** 从指定 beat（默认 0）开始播放 */
+  const startPlayback = useCallback(
+    (startBeat = 0) => {
+      const t = tuneRef.current;
+      const hasNotes = t.voices.some((v) => v.notes.some((n) => !n.isRest && n.pitches.length > 0));
+      if (!hasNotes) {
+        message.warning("当前曲谱没有可播放的音符");
+        return;
+      }
+      const player = getPlayer();
+      const clampedStart = Math.max(0, Math.min(startBeat, t.totalQuarters));
+      const handlers: PlayHandlers = {
+        onTick: (id) => setActiveNoteId(id),
+        onProgress: (progress, beat) => {
+          setPlaybackProgress(progress);
+          setCurrentBeat(Math.round(beat * 10) / 10);
+        },
+        onEnd: () => {
+          if (loopRef.current) {
+            const last = lastPlayRef.current;
+            if (last) player.play(last.tune, last.opts, last.handlers);
+          } else {
+            setPlaying(false);
+            setActiveNoteId(null);
+          }
+        },
+      };
+      lastPlayRef.current = { tune: t, opts: buildPlayOpts(null), handlers };
+      skipRestartRef.current = true;
+      setPlaying(true);
+      player.play(t, buildPlayOpts(clampedStart > 0 ? clampedStart : null), handlers);
+    },
+    [buildPlayOpts, getPlayer],
+  );
 
-  const handleBpmChange = (value: number) => {
-    setBpm(value);
-    bpmRef.current = value;
-  };
+  /** seek：播放中 → 从新位置继续；未播放 → 从该位置开始播放 */
+  const handleSeekBeat = useCallback(
+    (beat: number) => {
+      const player = playerRef.current;
+      const t = tuneRef.current;
+      const clamped = Math.max(0, Math.min(beat, t.totalQuarters));
+      if (player && player.isPlaying() && lastPlayRef.current) {
+        const last = lastPlayRef.current;
+        lastPlayRef.current = { tune: t, opts: buildPlayOpts(null), handlers: last.handlers };
+        player.play(t, buildPlayOpts(clamped), last.handlers);
+      } else {
+        startPlayback(clamped);
+      }
+    },
+    [buildPlayOpts, startPlayback],
+  );
+
+  // —— 播放中修改 BPM / 音色 / 声部音量 / Mute / Solo / 节拍器 → 400ms 防抖后从当前位置重播生效 ——
+  useEffect(() => {
+    if (!playing) return;
+    if (skipRestartRef.current) {
+      skipRestartRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const player = playerRef.current;
+      if (!player || !player.isPlaying() || !lastPlayRef.current) return;
+      const { beat } = player.getProgress();
+      const t = tuneRef.current;
+      const clamped = Math.max(0, Math.min(beat, t.totalQuarters));
+      const last = lastPlayRef.current;
+      lastPlayRef.current = { tune: t, opts: buildPlayOpts(null), handlers: last.handlers };
+      player.play(t, buildPlayOpts(clamped), last.handlers);
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bpm, timbreIndex, voiceVolumes, voiceMutes, voiceSolos, metronomeOn, playing]);
 
   const handleTogglePlay = () => {
     if (playing) {
       stopPlayback();
       return;
     }
-    if (tune.notes.length === 0) {
-      message.warning("当前曲谱没有可播放的音符");
-      return;
-    }
-    const player = getPlayer();
-    setPlaying(true);
-
-    const run = () => {
-      player.play(
-        tune,
-        {
-          bpm: bpmRef.current,
-          timbre: TIMBRES[timbreRef.current] ?? TIMBRES[0],
-          voiceVolumes: voiceVolumesRef.current,
-          voiceSolos: voiceSolosRef.current,
-          voiceMutes: voiceMutesRef.current,
-          metronome: metronomeOnRef.current,
-          metronomeVolume: 0.2,
-          beatsPerMeasure: Math.round(((tune.meterNumerator || 4) * 4) / (tune.meterDenominator || 4)),
-        },
-        {
-          onTick: (id) => setActiveNoteId(id),
-          onProgress: (progress, beat) => {
-            setPlaybackProgress(progress);
-            setCurrentBeat(Math.round(beat * 10) / 10);
-          },
-          onEnd: () => {
-            if (loopRef.current) {
-              run();
-            } else {
-              setPlaying(false);
-              setActiveNoteId(null);
-            }
-          },
-        },
-      );
-    };
-    run();
+    startPlayback(0);
   };
 
   const handlePreviewNotes = (midis: number[]) => {
     getPlayer().playPreview(midis);
+  };
+
+  const handleTextChange = (value: string) => {
+    updateAbc(value);
+    if (playing) stopPlayback();
+  };
+
+  const handleTemplateChange = (id: string) => {
+    const tpl = scoreTemplates.find((t) => t.id === id);
+    if (!tpl) return;
+    const doLoad = () => {
+      stopPlayback();
+      loadTemplate(id);
+    };
+    if (abcText.trim() === tpl.abc.trim()) {
+      doLoad();
+      return;
+    }
+    Modal.confirm({
+      title: "切换模板？",
+      content: "当前曲谱将被模板内容替换，可用 Cmd/Ctrl+Z 撤销。",
+      okText: "替换",
+      cancelText: "取消",
+      onOk: doLoad,
+    });
+  };
+
+  const handleBpmChange = (value: number) => {
+    setBpm(value);
+    bpmRef.current = value;
   };
 
   const handleDownloadAbc = () => {
@@ -304,8 +388,84 @@ const AbcSheetGenerator = () => {
   };
 
   const handleClear = () => {
-    stopPlayback();
-    updateAbc("");
+    Modal.confirm({
+      title: "清空曲谱？",
+      content: "当前 ABC 文本将被清空，可用 Cmd/Ctrl+Z 撤销。",
+      okText: "清空",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      onOk: () => {
+        stopPlayback();
+        updateAbc("");
+      },
+    });
+  };
+
+  const editorPanelProps = {
+    value: abcText,
+    tune,
+    templateId,
+    templates: scoreTemplates,
+    onChange: handleTextChange,
+    onTemplateChange: handleTemplateChange,
+    onImport: handleImportFile,
+    onDownload: handleDownloadAbc,
+    onCopy: handleCopyAbc,
+    onClear: handleClear,
+    onShare: handleShare,
+    onPreviewNotes: handlePreviewNotes,
+    activeVoiceIndex,
+    onActiveVoiceChange: setActiveVoiceIndex,
+    mode,
+    onModeChange: setMode,
+    floatAnchor,
+    onFloatAnchorChange: setFloatAnchor,
+  };
+
+  const canvasProps = {
+    tune,
+    settings,
+    activeNoteId,
+    playing,
+    bpm,
+    loop,
+    playbackProgress,
+    currentBeat,
+    timbreIndex,
+    masterVolume,
+    voiceVolumes,
+    voiceMutes,
+    voiceSolos,
+    metronomeOn,
+    onBpmChange: handleBpmChange,
+    onLoopChange: setLoop,
+    onTogglePlay: handleTogglePlay,
+    onPreviewNotes: handlePreviewNotes,
+    onTimbreChange: setTimbreIndex,
+    onMasterVolumeChange: setMasterVolume,
+    onVoiceVolumeChange: (vIdx: number, v: number) =>
+      setVoiceVolumes((prev) => {
+        const copy = [...prev];
+        copy[vIdx] = v;
+        return copy;
+      }),
+    onVoiceMuteChange: (vIdx: number, v: boolean) =>
+      setVoiceMutes((prev) => {
+        const copy = [...prev];
+        copy[vIdx] = v;
+        return copy;
+      }),
+    onVoiceSoloChange: (vIdx: number, v: boolean) =>
+      setVoiceSolos((prev) => {
+        const copy = [...prev];
+        copy[vIdx] = v;
+        return copy;
+      }),
+    onMetronomeChange: setMetronomeOn,
+    onSeekBeat: handleSeekBeat,
+    onNoteClick: (info: { clientX: number; clientY: number }) =>
+      setFloatAnchor({ x: info.clientX, y: info.clientY }),
+    onContextMenu: (info: CanvasContextMenuState) => setCtxMenu(info),
   };
 
   return (
@@ -335,66 +495,8 @@ const AbcSheetGenerator = () => {
         {/* Inline 模式：顶栏全宽 + Canvas 全宽（编辑器面板隐藏到顶栏里） */}
         {mode === "inline" && (
           <div className="abc-sheet-generator__grid abc-sheet-generator__grid--full">
-            <AbcEditorPanel
-              value={abcText}
-              tune={tune}
-              templateId={templateId}
-              templates={scoreTemplates}
-              onChange={handleTextChange}
-              onTemplateChange={handleTemplateChange}
-              onImport={handleImportFile}
-              onDownload={handleDownloadAbc}
-              onCopy={handleCopyAbc}
-              onClear={handleClear}
-              onShare={handleShare}
-              activeVoiceIndex={activeVoiceIndex}
-              onActiveVoiceChange={setActiveVoiceIndex}
-              mode={mode}
-              onModeChange={setMode}
-              floatAnchor={floatAnchor}
-              onFloatAnchorChange={setFloatAnchor}
-            />
-            <ScoreCanvas
-              tune={tune}
-              settings={settings}
-              activeNoteId={activeNoteId}
-              playing={playing}
-              bpm={bpm}
-              loop={loop}
-              playbackProgress={playbackProgress}
-              currentBeat={currentBeat}
-              timbreIndex={timbreIndex}
-              masterVolume={masterVolume}
-              voiceVolumes={voiceVolumes}
-              voiceMutes={voiceMutes}
-              voiceSolos={voiceSolos}
-              metronomeOn={metronomeOn}
-              onBpmChange={handleBpmChange}
-              onLoopChange={setLoop}
-              onTogglePlay={handleTogglePlay}
-              onPreviewNotes={handlePreviewNotes}
-              onTimbreChange={setTimbreIndex}
-              onMasterVolumeChange={setMasterVolume}
-              onVoiceVolumeChange={(vIdx, v) => setVoiceVolumes((prev) => {
-                const copy = [...prev];
-                copy[vIdx] = v;
-                return copy;
-              })}
-              onVoiceMuteChange={(vIdx, v) => setVoiceMutes((prev) => {
-                const copy = [...prev];
-                copy[vIdx] = v;
-                return copy;
-              })}
-              onVoiceSoloChange={(vIdx, v) => setVoiceSolos((prev) => {
-                const copy = [...prev];
-                copy[vIdx] = v;
-                return copy;
-              })}
-              onMetronomeChange={setMetronomeOn}
-              onSeekBeat={() => { void 0; }}
-              onNoteClick={(info) => setFloatAnchor({ x: info.clientX, y: info.clientY })}
-              onContextMenu={(info) => setCtxMenu(info)}
-            />
+            <AbcEditorPanel {...editorPanelProps} />
+            <ScoreCanvas {...canvasProps} />
           </div>
         )}
 
@@ -402,68 +504,10 @@ const AbcSheetGenerator = () => {
         {mode === "timeline" && (
           <div className="abc-sheet-generator__grid">
             <div className="abc-sheet-generator__col">
-              <AbcEditorPanel
-                value={abcText}
-                tune={tune}
-                templateId={templateId}
-                templates={scoreTemplates}
-                onChange={handleTextChange}
-                onTemplateChange={handleTemplateChange}
-                onImport={handleImportFile}
-                onDownload={handleDownloadAbc}
-                onCopy={handleCopyAbc}
-                onClear={handleClear}
-                onShare={handleShare}
-                activeVoiceIndex={activeVoiceIndex}
-                onActiveVoiceChange={setActiveVoiceIndex}
-                mode={mode}
-                onModeChange={setMode}
-              floatAnchor={floatAnchor}
-              onFloatAnchorChange={setFloatAnchor}
-              />
+              <AbcEditorPanel {...editorPanelProps} />
             </div>
             <div className="abc-sheet-generator__col">
-              <ScoreCanvas
-                tune={tune}
-                settings={settings}
-                activeNoteId={activeNoteId}
-                playing={playing}
-                bpm={bpm}
-                loop={loop}
-                playbackProgress={playbackProgress}
-                currentBeat={currentBeat}
-                timbreIndex={timbreIndex}
-                masterVolume={masterVolume}
-                voiceVolumes={voiceVolumes}
-                voiceMutes={voiceMutes}
-                voiceSolos={voiceSolos}
-                metronomeOn={metronomeOn}
-                onBpmChange={handleBpmChange}
-                onLoopChange={setLoop}
-                onTogglePlay={handleTogglePlay}
-                onPreviewNotes={handlePreviewNotes}
-                onTimbreChange={setTimbreIndex}
-                onMasterVolumeChange={setMasterVolume}
-                onVoiceVolumeChange={(vIdx, v) => setVoiceVolumes((prev) => {
-                  const copy = [...prev];
-                  copy[vIdx] = v;
-                  return copy;
-                })}
-                onVoiceMuteChange={(vIdx, v) => setVoiceMutes((prev) => {
-                  const copy = [...prev];
-                  copy[vIdx] = v;
-                  return copy;
-                })}
-                onVoiceSoloChange={(vIdx, v) => setVoiceSolos((prev) => {
-                  const copy = [...prev];
-                  copy[vIdx] = v;
-                  return copy;
-                })}
-                onMetronomeChange={setMetronomeOn}
-                onSeekBeat={() => { void 0; }}
-              onNoteClick={(info) => setFloatAnchor({ x: info.clientX, y: info.clientY })}
-              onContextMenu={(info) => setCtxMenu(info)}
-              />
+              <ScoreCanvas {...canvasProps} />
             </div>
           </div>
         )}
@@ -472,69 +516,11 @@ const AbcSheetGenerator = () => {
         {mode === "code" && (
           <div className="abc-sheet-generator__grid">
             <div className="abc-sheet-generator__col">
-              <AbcEditorPanel
-                value={abcText}
-                tune={tune}
-                templateId={templateId}
-                templates={scoreTemplates}
-                onChange={handleTextChange}
-                onTemplateChange={handleTemplateChange}
-                onImport={handleImportFile}
-                onDownload={handleDownloadAbc}
-                onCopy={handleCopyAbc}
-                onClear={handleClear}
-                onShare={handleShare}
-                activeVoiceIndex={activeVoiceIndex}
-                onActiveVoiceChange={setActiveVoiceIndex}
-                mode={mode}
-                onModeChange={setMode}
-              floatAnchor={floatAnchor}
-              onFloatAnchorChange={setFloatAnchor}
-              />
+              <AbcEditorPanel {...editorPanelProps} />
               <RenderSettingsPanel settings={settings} onChange={setSettings} />
             </div>
             <div className="abc-sheet-generator__col">
-              <ScoreCanvas
-                tune={tune}
-                settings={settings}
-                activeNoteId={activeNoteId}
-                playing={playing}
-                bpm={bpm}
-                loop={loop}
-                playbackProgress={playbackProgress}
-                currentBeat={currentBeat}
-                timbreIndex={timbreIndex}
-                masterVolume={masterVolume}
-                voiceVolumes={voiceVolumes}
-                voiceMutes={voiceMutes}
-                voiceSolos={voiceSolos}
-                metronomeOn={metronomeOn}
-                onBpmChange={handleBpmChange}
-                onLoopChange={setLoop}
-                onTogglePlay={handleTogglePlay}
-                onPreviewNotes={handlePreviewNotes}
-                onTimbreChange={setTimbreIndex}
-                onMasterVolumeChange={setMasterVolume}
-                onVoiceVolumeChange={(vIdx, v) => setVoiceVolumes((prev) => {
-                  const copy = [...prev];
-                  copy[vIdx] = v;
-                  return copy;
-                })}
-                onVoiceMuteChange={(vIdx, v) => setVoiceMutes((prev) => {
-                  const copy = [...prev];
-                  copy[vIdx] = v;
-                  return copy;
-                })}
-                onVoiceSoloChange={(vIdx, v) => setVoiceSolos((prev) => {
-                  const copy = [...prev];
-                  copy[vIdx] = v;
-                  return copy;
-                })}
-                onMetronomeChange={setMetronomeOn}
-                onSeekBeat={() => { void 0; }}
-              onNoteClick={(info) => setFloatAnchor({ x: info.clientX, y: info.clientY })}
-              onContextMenu={(info) => setCtxMenu(info)}
-              />
+              <ScoreCanvas {...canvasProps} />
             </div>
           </div>
         )}

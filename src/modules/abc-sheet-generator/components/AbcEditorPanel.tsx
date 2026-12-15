@@ -19,6 +19,8 @@ interface AbcEditorPanelProps {
   onCopy: () => void;
   onClear: () => void;
   onShare?: () => void;
+  /** 试听音符（Timeline Inspector 用） */
+  onPreviewNotes?: (midis: number[]) => void;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
   mode: Mode;
@@ -49,6 +51,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   onCopy,
   onClear,
   onShare,
+  onPreviewNotes,
   activeVoiceIndex,
   onActiveVoiceChange,
   mode,
@@ -98,7 +101,9 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
     while (end < ta.value.length && ta.value[end] !== "\n") end++;
     ta.focus();
     ta.setSelectionRange(start, end);
-    const lineHeight = 18;
+    // 行高实测（antd textarea 的 lineHeight 受样式影响，不能硬编码）
+    const lineHeight =
+      parseFloat(window.getComputedStyle(ta).lineHeight) || 18;
     const offset = (targetLine - 3) * lineHeight;
     ta.scrollTop = Math.max(0, offset);
   };
@@ -183,6 +188,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
           tune={tune}
           activeVoiceIndex={activeVoiceIndex}
           onActiveVoiceChange={onActiveVoiceChange}
+          onPreviewNotes={onPreviewNotes}
         />
       )}
       {mode === "code" && (

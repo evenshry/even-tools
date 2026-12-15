@@ -4,6 +4,7 @@ import { Button, Input, Segmented, Space, Tag } from "antd";
 import { dispatchUpdateAbc } from "@/modules/abc-sheet-generator/store/tuneStore";
 import { useActiveVoice, useActiveMeasures } from "./shared";
 import { splitVoiceBlocks } from "@/modules/abc-sheet-generator/utils/splitter";
+import { abcStringify } from "@/modules/abc-sheet-generator/utils/abcStringify";
 import type { Tune } from "@/modules/abc-sheet-generator/types";
 
 interface Props {
@@ -140,7 +141,6 @@ function reconstructAbc(
 ): string {
   // abcStringify 目前不输出歌词，所以我们先拿到它的结果，再手工拼 w: 行
   // 这不是最优但最可靠的方式
-  const { abcStringify } = require("@/modules/abc-sheet-generator/utils/abcStringify") as typeof import("@/modules/abc-sheet-generator/utils/abcStringify");
   const base = abcStringify(tune);
 
   // 用 splitter 找到目标 voice block 的末尾插入点

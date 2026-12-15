@@ -1,21 +1,27 @@
 // TimelineModePanel — Timeline 三栏布局（专业模式 C 方案）
 // 左 Palette（工具） + 中 Timeline（小节网格） + 右 Inspector（属性）
+// 所有修改走 measures[].notes 权威源，UPDATE_TUNE 内部 roundtrip 重同步 voice.notes
 import React, { useState } from "react";
+import { message } from "antd";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
-import type { Tune, ScorePitch } from "@/modules/abc-sheet-generator/types";
+import { nextNoteId, makeWholeRest, reflowVoice } from "@/modules/abc-sheet-generator/components/CanvasContextMenu";
+import type { Tune, ScoreNote, ScorePitch } from "@/modules/abc-sheet-generator/types";
 
 interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  /** 试听音符（点击 Inspector 的试听按钮） */
+  onPreviewNotes?: (midis: number[]) => void;
 }
 
 type SelectedTarget =
   | { type: "measure"; voiceIndex: number; measureIndex: number }
-  | { type: "note"; voiceIndex: number; measureIndex: number; noteIndex: number }
+  | { type: "note"; voiceIndex: number; measureIndex: number; noteId: number }
   | null;
 
 const NOTE_NAMES = ["C", "D", "E", "F", "G", "A", "B"];
+const STEP_SEMITONE = [0, 2, 4, 5, 7, 9, 11];
 const DURATIONS = [
   { label: "1/16", value: 0.25 },
   { label: "1/8", value: 0.5 },
@@ -27,7 +33,12 @@ const DURATIONS = [
 const CHORD_ROOTS = ["C", "D", "E", "F", "G", "A", "B"];
 const CHORD_TYPES = ["", "m", "7", "maj7", "m7"];
 
-const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChange }) => {
+const TimelineModePanel: React.FC<Props> = ({
+  tune,
+  activeVoiceIndex,
+  onActiveVoiceChange,
+  onPreviewNotes,
+}) => {
   const [selected, setSelected] = useState<SelectedTarget>(null);
   const [activeDuration, setActiveDuration] = useState(1);
 
@@ -35,29 +46,49 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
   const selectedMeasure =
     selected && selectedVoice ? selectedVoice.measures[selected.measureIndex] : null;
 
+  // 选中的音符（按 id 定位，不受小节内重排影响）
+  const selectedNote: ScoreNote | null = (() => {
+    if (!selected || selected.type !== "note") return null;
+    const v = tune.voices[selected.voiceIndex];
+    const m = v?.measures[selected.measureIndex];
+    return m?.notes.find((n) => n.id === selected.noteId) ?? null;
+  })();
+
   const insertNoteToMeasure = (noteName: string) => {
-    if (!selected || selected.type !== "measure") return;
+    if (!selected || selected.type !== "measure") {
+      message.warning("请先在 Timeline 中点击一个目标小节");
+      return;
+    }
     const NOTE_STEP: Record<string, number> = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
     dispatchUpdateTune((draft) => {
       const voice = draft.voices[selected.voiceIndex];
-      const notesInMeasure = voice.notes.filter((n) => n.measureIndex === selected.measureIndex);
-      const lastStart = notesInMeasure.reduce((acc, n) => Math.max(acc, n.start), 0);
+      const m = voice.measures[selected.measureIndex];
+      if (!m) return;
+
+      // 容量校验：已占用 + 新音符时长不得超过小节拍数
+      const used = m.notes.reduce((s, n) => s + n.duration, 0);
+      if (used + activeDuration > m.beats + 1e-6) {
+        message.warning(
+          `第 ${m.index + 1} 小节剩余 ${(m.beats - used).toFixed(2)} 拍，放不下 ${activeDuration} 拍的音符（时值 ${activeDuration} = 四分音符的 ${activeDuration} 倍）`,
+        );
+        return;
+      }
+
       const isLower = noteName.toLowerCase() === noteName;
       const upper = isLower ? noteName.toUpperCase() : noteName;
       const step = NOTE_STEP[upper] ?? 0;
       const octave = isLower ? 5 : 4;
-      const newId = (voice.notes[voice.notes.length - 1]?.id ?? 0) + 1;
       const pitch: ScorePitch = {
         step,
         octave,
         diatonic: octave * 7 + step,
-        midi: (octave + 1) * 12 + [0, 2, 4, 5, 7, 9, 11][step],
+        midi: (octave + 1) * 12 + STEP_SEMITONE[step],
         explicitAccidental: null,
         effectiveAccidental: 0,
         showAccidental: false,
       };
-      voice.notes.push({
-        id: newId,
+      const newNote: ScoreNote = {
+        id: nextNoteId(draft),
         isRest: false,
         wholeMeasureRest: false,
         pitches: [pitch],
@@ -69,41 +100,71 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
         tieToNext: false,
         slurStart: false,
         slurEnd: false,
-        start: lastStart,
-        measureIndex: selected.measureIndex,
-      });
+        start: m.start + used,
+        measureIndex: m.index,
+      };
+      m.notes.push(newNote);
+      voice.notes.push(newNote);
+      reflowVoice(voice);
     });
   };
 
   const insertChordToMeasure = (chord: string) => {
-    if (!selected || selected.type !== "measure") return;
+    if (!selected || selected.type !== "measure") {
+      message.warning("请先在 Timeline 中点击一个目标小节");
+      return;
+    }
     dispatchUpdateTune((draft) => {
       const voice = draft.voices[selected.voiceIndex];
-      // 找到当前 measure 末尾的音符，在那里加 chordSymbol
-      const notesInMeasure = voice.notes.filter((n) => n.measureIndex === selected.measureIndex);
-      if (notesInMeasure.length > 0) {
-        notesInMeasure[0].chordSymbol = chord;
+      const m = voice.measures[selected.measureIndex];
+      if (!m) return;
+      if (m.notes.length > 0) {
+        for (const n of m.notes) n.chordSymbol = "";
+        m.notes[0].chordSymbol = chord;
       } else {
-        // 没音符，塞一个 dummy chord note（rest + chordSymbol）
-        const newId = (voice.notes[voice.notes.length - 1]?.id ?? 0) + 1;
-        voice.notes.push({
-          id: newId,
-          isRest: true,
-          wholeMeasureRest: false,
-          pitches: [],
-          duration: 0,
-          dots: 0,
-          tupletId: null,
-          tupletIndex: 0,
-          chordSymbol: chord,
-          tieToNext: false,
-          slurStart: false,
-          slurEnd: false,
-          start: 0,
-          measureIndex: selected.measureIndex,
-        });
+        // 空小节：插入整小节休止符承载和弦（而不是 duration=0 的幽灵音符）
+        m.notes = [makeWholeRest(nextNoteId(draft), m, chord)];
+      }
+      reflowVoice(voice);
+    });
+  };
+
+  // 音符删除 → 等时值休止符原位替换
+  const deleteSelectedNote = () => {
+    if (!selectedNote) return;
+    dispatchUpdateTune((draft) => {
+      const v = draft.voices[selected!.voiceIndex];
+      for (const m of v.measures) {
+        const idx = m.notes.findIndex((n) => n.id === selectedNote.id);
+        if (idx >= 0) {
+          m.notes[idx] = { ...m.notes[idx], isRest: true, wholeMeasureRest: false, pitches: [], tieToNext: false, slurStart: false, slurEnd: false };
+        }
       }
     });
+  };
+
+  // 音符时值调整（保持小节内其他音符不动；超容量时给出提示并拒绝）
+  const changeSelectedDuration = (duration: number) => {
+    if (!selected || selected.type !== "note") return;
+    dispatchUpdateTune((draft) => {
+      const v = draft.voices[selected.voiceIndex];
+      const m = v.measures[selected.measureIndex];
+      if (!m) return;
+      const note = m.notes.find((n) => n.id === selected.noteId);
+      if (!note) return;
+      const others = m.notes.reduce((s, n) => (n.id === note.id ? s : s + n.duration), 0);
+      if (others + duration > m.beats + 1e-6) {
+        message.warning(`本小节总拍数 ${m.beats}，调整后会是 ${others + duration} 拍，超出容量`);
+        return;
+      }
+      note.duration = duration;
+      reflowVoice(v);
+    });
+  };
+
+  const previewSelectedNote = () => {
+    if (!selectedNote || selectedNote.isRest || selectedNote.pitches.length === 0) return;
+    onPreviewNotes?.(selectedNote.pitches.map((p) => p.midi));
   };
 
   return (
@@ -145,6 +206,9 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
               </button>
             ))}
           </div>
+          <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4 }}>
+            先点小节，再点音名插入；时值以四分音符为 1
+          </div>
         </div>
 
         <div className="abc-tl-sec">
@@ -172,7 +236,10 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
               <div
                 key={i}
                 className={`abc-tl-voice-row${activeVoiceIndex === i ? " active" : ""}`}
-                onClick={() => onActiveVoiceChange(i)}
+                onClick={() => {
+                  onActiveVoiceChange(i);
+                  setSelected(null);
+                }}
               >
                 {v.name || `声部 ${i + 1}`} · {v.clef || "treble"}
               </div>
@@ -199,13 +266,14 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
                 </span>
               </div>
               <div className="abc-tl-measures">
-                {voice.measures.map((_m, mIdx) => {
+                {voice.measures.map((m, mIdx) => {
                   const isSelected =
                     selected?.type === "measure" &&
                     selected.voiceIndex === vIdx &&
                     selected.measureIndex === mIdx;
-                  const chordSym =
-                    voice.notes.find((n) => n.measureIndex === mIdx && n.chordSymbol)?.chordSymbol ?? "";
+                  const chordSym = m.notes.find((n) => n.chordSymbol)?.chordSymbol ?? "";
+                  const usedBeats = m.notes.reduce((s, n) => s + n.duration, 0);
+                  const overflow = usedBeats > m.beats + 1e-6;
                   return (
                     <div
                       key={mIdx}
@@ -217,33 +285,34 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
                       <span className="abc-tl-m-num">{mIdx + 1}</span>
                       {chordSym && <div className="abc-tl-chord-sym">{chordSym}</div>}
                       <div className="abc-tl-notes-row">
-                        {voice.notes
-                          .filter((n) => n.measureIndex === mIdx)
-                          .map((n, nIdx) => {
-                            const isNoteSel =
-                              selected?.type === "note" &&
-                              selected.voiceIndex === vIdx &&
-                              selected.measureIndex === mIdx &&
-                              selected.noteIndex === nIdx;
-                            const label = n.isRest ? "z" : (n.pitches[0]?.step ?? "?");
-                            return (
-                              <span
-                                key={n.id}
-                                className={`abc-tl-note${isNoteSel ? " selected" : ""}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelected({
-                                    type: "note",
-                                    voiceIndex: vIdx,
-                                    measureIndex: mIdx,
-                                    noteIndex: nIdx,
-                                  });
-                                }}
-                              >
-                                {label}
-                              </span>
-                            );
-                          })}
+                        {m.notes.map((n) => {
+                          const isNoteSel =
+                            selected?.type === "note" &&
+                            selected.voiceIndex === vIdx &&
+                            selected.measureIndex === mIdx &&
+                            selected.noteId === n.id;
+                          const label = n.isRest
+                            ? "z"
+                            : n.pitches.map((p) => NOTE_NAMES[p.step] ?? "?").join("/");
+                          return (
+                            <span
+                              key={n.id}
+                              className={`abc-tl-note${isNoteSel ? " selected" : ""}${n.isRest ? " is-rest" : ""}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelected({
+                                  type: "note",
+                                  voiceIndex: vIdx,
+                                  measureIndex: mIdx,
+                                  noteId: n.id,
+                                });
+                              }}
+                            >
+                              {label}
+                            </span>
+                          );
+                        })}
+                        {overflow && <span title="本小节音符总时值超过拍数">⚠️</span>}
                       </div>
                     </div>
                   );
@@ -258,11 +327,75 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
       <div className="abc-timeline__inspector">
         <div className="abc-tl-ins-title">
           {selected?.type === "measure" && `Inspector · 第 ${selected.measureIndex + 1} 小节`}
-          {selected?.type === "note" &&
-            `Inspector · 音符 ${selected.noteIndex + 1}（第 ${selected.measureIndex + 1} 小节）`}
+          {selected?.type === "note" && `Inspector · 音符（第 ${selected.measureIndex + 1} 小节）`}
           {!selected && "Inspector"}
         </div>
         <div className="abc-tl-ins-body">
+          {selected?.type === "note" && selectedNote && (
+            <>
+              <div className="abc-tl-ins-sec">音符属性</div>
+              <div className="abc-tl-ins-field">
+                <label>音名</label>
+                <span>
+                  {selectedNote.isRest
+                    ? "休止符"
+                    : selectedNote.pitches.map((p) => NOTE_NAMES[p.step] ?? "?").join("/")}
+                </span>
+              </div>
+              <div className="abc-tl-ins-field">
+                <label>时值（四分=1）</label>
+                <select
+                  value={DURATIONS.some((d) => d.value === selectedNote.duration) ? selectedNote.duration : ""}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (v > 0) changeSelectedDuration(v);
+                  }}
+                >
+                  {!DURATIONS.some((d) => d.value === selectedNote.duration) && (
+                    <option value={selectedNote.duration}>{selectedNote.duration}</option>
+                  )}
+                  {DURATIONS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="abc-tl-ins-field">
+                <label>延音线（tie 到下一音）</label>
+                <input
+                  type="checkbox"
+                  checked={!!selectedNote.tieToNext}
+                  onChange={() => {
+                    const noteId = selectedNote.id;
+                    dispatchUpdateTune((draft) => {
+                      const v = draft.voices[selected!.voiceIndex];
+                      for (const m of v.measures) {
+                        const note = m.notes.find((nn) => nn.id === noteId);
+                        if (note) {
+                          note.tieToNext = !note.tieToNext;
+                          return;
+                        }
+                      }
+                    });
+                  }}
+                />
+              </div>
+              <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                <button
+                  className="abc-tl-chord-btn"
+                  onClick={previewSelectedNote}
+                  disabled={selectedNote.isRest || selectedNote.pitches.length === 0}
+                >
+                  🔊 试听
+                </button>
+                <button className="abc-tl-chord-btn" onClick={deleteSelectedNote}>
+                  🗑 删除（变休止符）
+                </button>
+              </div>
+            </>
+          )}
+
           {selected?.type === "measure" && selectedMeasure && (
             <>
               <div className="abc-tl-ins-sec">和弦标记</div>
@@ -272,10 +405,19 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
                   onChange={(e) => {
                     const val = e.target.value;
                     if (!val) return;
+                    const vIdx = selected.voiceIndex;
+                    const mIdx = selected.measureIndex;
                     dispatchUpdateTune((draft) => {
-                      const v = draft.voices[selected.voiceIndex];
-                      const first = v.notes.find((n) => n.measureIndex === selected.measureIndex);
-                      if (first) first.chordSymbol = val;
+                      const v = draft.voices[vIdx];
+                      const m = v.measures[mIdx];
+                      if (!m) return;
+                      if (m.notes.length > 0) {
+                        for (const n of m.notes) n.chordSymbol = "";
+                        m.notes[0].chordSymbol = val;
+                      } else {
+                        m.notes = [makeWholeRest(nextNoteId(draft), m, val)];
+                      }
+                      reflowVoice(v);
                     });
                   }}
                 >
@@ -290,38 +432,67 @@ const TimelineModePanel: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVo
                   )}
                 </select>
               </div>
-              <div className="abc-tl-ins-sec">本小节音符 ({tune.voices[selected.voiceIndex].notes.filter((n) => n.measureIndex === selected.measureIndex).length})</div>
+              <div className="abc-tl-ins-sec">
+                本小节音符 ({selectedMeasure.notes.length}) · 拍数 {selectedMeasure.beats}
+              </div>
               <div className="abc-tl-note-list">
-                {tune.voices[selected.voiceIndex].notes
-                  .filter((n) => n.measureIndex === selected.measureIndex)
-                  .map((n, idx) => (
-                    <div key={n.id} className="abc-tl-note-item">
-                      <span className="abc-tl-note-idx">{idx + 1}</span>
-                      <span className="abc-tl-note-name">
-                        {n.isRest ? "z" : (n.pitches[0]?.step ?? "?")}
-                      </span>
-                      <span className="abc-tl-note-dur">{n.duration}</span>
-                      <div className="abc-tl-note-chk">
-                        <label>
-                          tie
-                          <input
-                            type="checkbox"
-                            checked={!!n.tieToNext}
-                            onChange={() => {
-                              dispatchUpdateTune((draft) => {
-                                const v = draft.voices[selected.voiceIndex];
-                                const note = v.notes.find((nn) => nn.id === n.id);
-                                if (note) note.tieToNext = !note.tieToNext;
-                              });
-                            }}
-                          />
-                        </label>
-                      </div>
+                {selectedMeasure.notes.map((n, idx) => (
+                  <div key={n.id} className="abc-tl-note-item">
+                    <span className="abc-tl-note-idx">{idx + 1}</span>
+                    <span className="abc-tl-note-name">
+                      {n.isRest ? "z" : (NOTE_NAMES[n.pitches[0]?.step ?? 0] ?? "?")}
+                    </span>
+                    <span className="abc-tl-note-dur">{n.duration}</span>
+                    <div
+                      className="abc-tl-note-chk"
+                      style={{ display: "flex", gap: 4 }}
+                    >
+                      <button
+                        className="abc-tl-chord-btn"
+                        title="试听该音符"
+                        onClick={() => {
+                          if (!n.isRest && n.pitches.length > 0) {
+                            onPreviewNotes?.(n.pitches.map((p) => p.midi));
+                          }
+                        }}
+                        disabled={n.isRest || n.pitches.length === 0}
+                      >
+                        🔊
+                      </button>
+                      <button
+                        className="abc-tl-chord-btn"
+                        title="删除该音符（变为等时值休止符）"
+                        onClick={() => {
+                          const noteId = n.id;
+                          const vIdx = selected.voiceIndex;
+                          dispatchUpdateTune((draft) => {
+                            const v = draft.voices[vIdx];
+                            for (const m of v.measures) {
+                              const idx2 = m.notes.findIndex((nn) => nn.id === noteId);
+                              if (idx2 >= 0) {
+                                m.notes[idx2] = {
+                                  ...m.notes[idx2],
+                                  isRest: true,
+                                  wholeMeasureRest: false,
+                                  pitches: [],
+                                  tieToNext: false,
+                                  slurStart: false,
+                                  slurEnd: false,
+                                };
+                              }
+                            }
+                          });
+                        }}
+                      >
+                        🗑
+                      </button>
                     </div>
-                  ))}
+                  </div>
+                ))}
               </div>
             </>
           )}
+
           {!selected && (
             <div className="abc-tl-ins-empty">
               <div style={{ fontSize: 40, opacity: 0.3, marginBottom: 12 }}>⏱</div>

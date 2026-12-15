@@ -31,7 +31,7 @@ interface VoiceGainBranch {
   gain: GainNode; // 0..1 音量，0=mute
 }
 
-interface PlayOpts {
+export interface PlayOpts {
   /** BPM（四分音符） */
   bpm: number;
   /** 音色预设 */
@@ -52,7 +52,7 @@ interface PlayOpts {
   beatsPerMeasure?: number;
 }
 
-interface PlayHandlers {
+export interface PlayHandlers {
   /** 当前高亮 noteId（null=无） */
   onTick: (noteId: number | null) => void;
   /** 进度（0..1）+ 当前 beat 数 */
@@ -280,18 +280,15 @@ export class ScorePlayer {
   }
 
   // 试听单个音符（点击谱面时）
+  // 用独立的 preview 分支（gain=1 直连 master），不借用 voiceBranches[0]，
+  // 避免播放中 Mute/Solo/音量设置影响试听，也避免试听被声部分支连坐
   playPreview(midis: number[], seconds = 0.6, wave: Waveform = "triangle", peakGain = 0.5) {
     const ctx = this.ensureContext();
+    if (!this.master) return;
     const when = ctx.currentTime + 0.02;
-    const branch = this.voiceBranches[0] ?? (() => {
-      // 没在 play 状态时创建一个临时分支
-      const g = ctx.createGain();
-      g.gain.value = 1;
-      g.connect(this.master!);
-      const tmp = { voiceIndex: 0, gain: g };
-      this.voiceBranches.push(tmp);
-      return tmp;
-    })();
+    const previewGain = ctx.createGain();
+    previewGain.gain.value = 1;
+    previewGain.connect(this.master);
 
     midis.forEach((midi) => {
       const gain = ctx.createGain();
@@ -303,11 +300,16 @@ export class ScorePlayer {
       osc.type = wave;
       osc.frequency.value = midiToFrequency(midi);
       osc.connect(gain);
-      gain.connect(branch.gain);
+      gain.connect(previewGain);
       osc.start(when);
       osc.stop(when + seconds + 0.1);
       this.nodes.push({ osc, gain, filter: ctx.createBiquadFilter() });
     });
+
+    // preview 分支用完即回收，避免多次试听累积泄漏
+    window.setTimeout(() => {
+      try { previewGain.disconnect(); } catch { /* ignore */ }
+    }, (seconds + 0.3) * 1000);
   }
 
   // seek：本质是 stop + play(range from newStart) — Web Audio 不支持真正 seek

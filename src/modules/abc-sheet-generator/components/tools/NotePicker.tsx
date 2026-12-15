@@ -90,8 +90,8 @@ const NotePicker: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
     // effectiveAccidental = 显式 override（pendingAcc）或调号基础
     const effAcc = pendingAcc !== 0 ? pendingAcc : baseAccidentalForKey(step, tune.key.accidentals);
 
-    // 简易 midi 估算（octave 4 的 C=60）
-    const midi = 12 * (octave + 1) + step * 2 + effAcc;
+    // 简易 midi 估算（octave 4 的 C=60；半音表与调号/解析端一致）
+    const midi = 12 * (octave + 1) + [0, 2, 4, 5, 7, 9, 11][step] + effAcc;
 
     const newPitch: ScorePitch = {
       step,

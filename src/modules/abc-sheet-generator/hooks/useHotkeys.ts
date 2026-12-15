@@ -14,11 +14,16 @@ interface KeyDef {
 export function useHotkeys(bindings: KeyDef[]) {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // 不拦截 textarea/input/select 中的快捷键（除非显式允许）
       const target = e.target as HTMLElement | null;
-      if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName)) {
-        // 但 Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z 在编辑器里也应该触发 undo/redo
-        // 让调用方自行判断——这里对所有绑定放行
+      const isFormField =
+        !!target &&
+        (/INPUT|TEXTAREA|SELECT/.test(target.tagName) || target.isContentEditable);
+      // ABC 代码 textarea：Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z / Cmd+Y 走本模块的 undo/redo，
+      // 其余按键（输入、移动光标）放行给浏览器原生行为
+      const isAbcTextarea = !!target?.classList?.contains("abc-code-mode__textarea");
+      if (isFormField) {
+        if (!isAbcTextarea) return; // 普通输入框/下拉内不拦截任何快捷键
+        if (!(e.metaKey || e.ctrlKey)) return; // textarea 内无修饰键的按键放行
       }
 
       for (const b of bindings) {

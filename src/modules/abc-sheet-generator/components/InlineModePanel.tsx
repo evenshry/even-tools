@@ -1,7 +1,13 @@
 // InlineModePanel — 可视化模式（D 方案）
 // 顶栏 inline 头字段 + 浮动工具（Canvas 由父组件 ScoreCanvas 独占）
-import React, { useState } from "react";
+// 浮动工具直接复用 tools/ 五件套（NotePicker / ChordPalette / LyricInput / PitchPicker）
+import React, { useEffect, useState } from "react";
 import { dispatchUpdateTune } from "@/modules/abc-sheet-generator/store/tuneStore";
+import { KEY_PRESETS } from "@/modules/abc-sheet-generator/components/tools/HeaderForm";
+import NotePicker from "@/modules/abc-sheet-generator/components/tools/NotePicker";
+import ChordPalette from "@/modules/abc-sheet-generator/components/tools/ChordPalette";
+import LyricInput from "@/modules/abc-sheet-generator/components/tools/LyricInput";
+import PitchPicker from "@/modules/abc-sheet-generator/components/tools/PitchPicker";
 import type { Tune } from "@/modules/abc-sheet-generator/types";
 
 interface Props {
@@ -12,21 +18,16 @@ interface Props {
   onFloatAnchorChange: (anchor: { x: number; y: number }) => void;
 }
 
-const KEY_OPTIONS = [
-  { label: "C 大调", value: "C" },
-  { label: "G 大调 · 1♯", value: "G" },
-  { label: "D 大调 · 2♯", value: "D" },
-  { label: "F 大调 · 1♭", value: "F" },
-  { label: "Bb 大调 · 2♭", value: "Bb" },
-  { label: "A 小调", value: "Am" },
-];
-
 const METER_OPTIONS = [
   { label: "4/4", value: "4/4" },
   { label: "3/4", value: "3/4" },
+  { label: "2/4", value: "2/4" },
   { label: "6/8", value: "6/8" },
   { label: "none", value: "none" },
 ];
+
+const TEMPO_MIN = 30;
+const TEMPO_MAX = 240;
 
 const InlineModePanel: React.FC<Props> = ({
   tune,
@@ -34,16 +35,39 @@ const InlineModePanel: React.FC<Props> = ({
   onActiveVoiceChange,
   floatAnchor,
 }) => {
-  const [activeFloat, setActiveFloat] = useState<"note" | "chord" | "lyric" | "piano" | null>("note");
+  const [activeFloat, setActiveFloat] = useState<"note" | "chord" | "lyric" | "piano" | null>(null);
+
+  // 速度输入：本地草稿态（输入过程不提交，blur / Enter 才落库，避免逐字符触发解析与历史快照）
+  const [tempoDraft, setTempoDraft] = useState(String(tune.tempo));
+  const [tempoFocused, setTempoFocused] = useState(false);
+  useEffect(() => {
+    if (!tempoFocused) setTempoDraft(String(tune.tempo));
+  }, [tune.tempo, tempoFocused]);
+
+  const commitTempo = () => {
+    setTempoFocused(false);
+    const n = Math.round(Number(tempoDraft));
+    if (!Number.isFinite(n)) {
+      setTempoDraft(String(tune.tempo));
+      return;
+    }
+    const clamped = Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, n));
+    setTempoDraft(String(clamped));
+    if (clamped !== tune.tempo) {
+      dispatchUpdateTune((draft) => {
+        draft.tempo = clamped;
+      });
+    }
+  };
 
   // 把 clientX/Y 安全 clamp 到视口（避免浮动工具跑出屏幕）
   const clamp = (x: number, y: number) => {
-    const menuW = 280;
-    const menuH = 260;
+    const menuW = 340;
+    const menuH = 320;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let cx = Math.max(10, Math.min(x, vw - menuW - 10));
-    let cy = Math.max(60, Math.min(y + 16, vh - menuH - 10));
+    const cx = Math.max(10, Math.min(x, vw - menuW - 10));
+    const cy = Math.max(60, Math.min(y + 16, Math.max(80, vh - menuH - 10)));
     return { x: cx, y: cy };
   };
   const anchor = clamp(floatAnchor.x, floatAnchor.y);
@@ -57,15 +81,29 @@ const InlineModePanel: React.FC<Props> = ({
         case "composer":
           draft.composer = value;
           break;
-        case "meter":
-          draft.meterLabel = value;
+        case "meter": {
+          if (value.toLowerCase() === "none") {
+            draft.meterLabel = "none";
+          } else {
+            const m = /^(\d+)\s*\/\s*(\d+)$/.exec(value);
+            if (m) {
+              draft.meterNumerator = Number(m[1]);
+              draft.meterDenominator = Number(m[2]);
+              draft.meterLabel = value;
+            }
+          }
           break;
-        case "tempo":
-          draft.tempo = Number(value) || 100;
+        }
+        case "key": {
+          const preset = KEY_PRESETS.find((p) => p.label === value);
+          if (preset) draft.key = preset.key;
           break;
+        }
       }
     });
   };
+
+  const closeFloat = () => setActiveFloat(null);
 
   return (
     <div className="abc-inline-mode">
@@ -92,10 +130,14 @@ const InlineModePanel: React.FC<Props> = ({
           </div>
           <div className="abc-inline-mode__field">
             <label>调号</label>
-            <select value={tune.key.label}>
-              {KEY_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
+            <select value={tune.key.label} onChange={(e) => updateHeader("key", e.target.value)}>
+              {/* 当前 key 若不在预设里（如解析出来的罕见调），保留为第一个选项避免显示错位 */}
+              {!KEY_PRESETS.some((p) => p.label === tune.key.label) && (
+                <option value={tune.key.label}>{tune.key.label}</option>
+              )}
+              {KEY_PRESETS.map((p) => (
+                <option key={p.label} value={p.label}>
+                  {p.label}
                 </option>
               ))}
             </select>
@@ -106,6 +148,9 @@ const InlineModePanel: React.FC<Props> = ({
               value={tune.meterLabel}
               onChange={(e) => updateHeader("meter", e.target.value)}
             >
+              {!METER_OPTIONS.some((o) => o.value === tune.meterLabel) && (
+                <option value={tune.meterLabel}>{tune.meterLabel}</option>
+              )}
               {METER_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -117,10 +162,17 @@ const InlineModePanel: React.FC<Props> = ({
             <label>速度</label>
             <input
               type="number"
-              min={30}
-              max={240}
-              value={tune.tempo}
-              onChange={(e) => updateHeader("tempo", e.target.value)}
+              min={TEMPO_MIN}
+              max={TEMPO_MAX}
+              value={tempoDraft}
+              onFocus={() => setTempoFocused(true)}
+              onChange={(e) => setTempoDraft(e.target.value)}
+              onBlur={commitTempo}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
             />
             <span className="abc-inline-mode__unit">BPM</span>
           </div>
@@ -168,22 +220,51 @@ const InlineModePanel: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 浮动工具层（位置由 Canvas 点击决定） */}
+      {/* 浮动工具层（位置由 Canvas 点击决定）——复用 tools 五件套 */}
       {activeFloat === "note" && (
-        <FloatNoteEditor anchor={anchor} onClose={() => setActiveFloat(null)} />
+        <FloatWrap anchor={anchor} title="🎹 音符工具（点击谱面可移动位置）" onClose={closeFloat}>
+          <NotePicker
+            tune={tune}
+            activeVoiceIndex={activeVoiceIndex}
+            onActiveVoiceChange={onActiveVoiceChange}
+            compact
+          />
+        </FloatWrap>
       )}
       {activeFloat === "chord" && (
-        <FloatChordPicker anchor={anchor} onClose={() => setActiveFloat(null)} />
+        <FloatWrap anchor={anchor} title="🎵 和弦标记" onClose={closeFloat}>
+          <ChordPalette
+            tune={tune}
+            activeVoiceIndex={activeVoiceIndex}
+            onActiveVoiceChange={onActiveVoiceChange}
+            compact
+          />
+        </FloatWrap>
       )}
       {activeFloat === "lyric" && (
-        <FloatLyricEditor anchor={anchor} onClose={() => setActiveFloat(null)} />
+        <FloatWrap anchor={anchor} title="📝 歌词编辑" onClose={closeFloat}>
+          <LyricInput
+            tune={tune}
+            activeVoiceIndex={activeVoiceIndex}
+            onActiveVoiceChange={onActiveVoiceChange}
+            compact
+          />
+        </FloatWrap>
       )}
-      {activeFloat === "piano" && <MiniPiano onClose={() => setActiveFloat(null)} />}
+      {activeFloat === "piano" && (
+        <FloatWrap anchor={anchor} title="🎼 钢琴键盘选音" onClose={closeFloat}>
+          <PitchPicker
+            tune={tune}
+            activeVoiceIndex={activeVoiceIndex}
+            onActiveVoiceChange={onActiveVoiceChange}
+          />
+        </FloatWrap>
+      )}
     </div>
   );
 };
 
-// ========== 浮动工具子组件 ==========
+// ========== 浮动工具容器 ==========
 
 const FloatWrap: React.FC<{
   anchor: { x: number; y: number };
@@ -205,93 +286,6 @@ const FloatWrap: React.FC<{
       </button>
     </div>
     <div className="abc-float-tool__body">{children}</div>
-  </div>
-);
-
-const FloatNoteEditor: React.FC<{ anchor: { x: number; y: number }; onClose: () => void }> = ({ anchor, onClose }) => {
-  const notes = ["C", "D", "E", "F", "G", "A", "B", "c", "d", "e", "f", "g"];
-  const accidentals = ["𝄫", "♭", "♮", "♯", "𝄪"];
-  const durations = [
-    { label: "1/16", value: 0.25 },
-    { label: "1/8", value: 0.5 },
-    { label: "1/4", value: 1 },
-    { label: "1/2", value: 2 },
-    { label: "1", value: 4 },
-  ];
-  return (
-    <FloatWrap anchor={anchor} title="🎹 音符工具（点击 Canvas 任意位置移动）" onClose={onClose}>
-      <div className="abc-float-row">
-        {notes.map((n) => (
-          <button key={n} className="abc-float-btn">{n}</button>
-        ))}
-      </div>
-      <div className="abc-float-row">
-        {accidentals.map((a) => (
-          <button key={a} className="abc-float-btn">{a}</button>
-        ))}
-      </div>
-      <div className="abc-float-row">
-        {durations.map((d) => (
-          <button key={d.value} className="abc-float-btn">{d.label}</button>
-        ))}
-      </div>
-    </FloatWrap>
-  );
-};
-
-const FloatChordPicker: React.FC<{ anchor: { x: number; y: number }; onClose: () => void }> = ({ anchor, onClose }) => {
-  const roots = ["C", "D", "E", "F", "G", "A", "B"];
-  const types = ["", "m", "7", "maj7", "m7"];
-  return (
-    <FloatWrap anchor={anchor} extraY={20} title="🎵 和弦标记" onClose={onClose}>
-      {roots.map((root) => (
-        <div key={root} className="abc-float-row">
-          {types.map((t) => (
-            <button key={root + t} className="abc-float-btn">
-              {root}
-              {t}
-            </button>
-          ))}
-        </div>
-      ))}
-    </FloatWrap>
-  );
-};
-
-const FloatLyricEditor: React.FC<{ anchor: { x: number; y: number }; onClose: () => void }> = ({ anchor, onClose }) => (
-  <FloatWrap anchor={anchor} title="📝 歌词 syllable" onClose={onClose}>
-    <textarea className="abc-float-lyric" defaultValue="闪-烁 的 星 挂 在 天 空" />
-    <div className="abc-float-row" style={{ marginTop: 6 }}>
-      <button className="abc-float-btn">用 - 连音节</button>
-      <button className="abc-float-btn">用 _ 延音</button>
-    </div>
-  </FloatWrap>
-);
-
-const MiniPiano: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <div className="abc-mini-piano" onClick={(e) => e.stopPropagation()}>
-    <div className="abc-mini-piano__header">
-      <span>🎼 Mini Piano</span>
-      <button className="abc-float-tool__close" onClick={onClose}>×</button>
-    </div>
-    <div className="abc-mini-piano__keys">
-      <div className="abc-piano-white">
-        {["C", "D", "E", "F", "G", "A", "B", "c", "d"].map((n) => (
-          <div key={n} className="abc-piano-white-key">{n}</div>
-        ))}
-      </div>
-      <div className="abc-piano-black">
-        <div className="abc-piano-black-key" />
-        <div className="abc-piano-black-key" />
-        <div style={{ width: 14 }} />
-        <div className="abc-piano-black-key" />
-        <div className="abc-piano-black-key" />
-        <div className="abc-piano-black-key" />
-        <div style={{ width: 14 }} />
-        <div className="abc-piano-black-key" />
-        <div className="abc-piano-black-key" />
-      </div>
-    </div>
   </div>
 );
 

@@ -12,7 +12,8 @@ const CLEF_OPTIONS: { label: string; value: ClefType }[] = [
 
 // 常用大/小调 KeySignatureInfo（accidentals 决定升降号数）
 // tonicStep / tonicAccidental / mode 这些字段 parseAbc 内部不影响渲染，只影响 label 展示
-const KEY_PRESETS: { label: string; key: KeySignatureInfo }[] = [
+// 导出供 InlineModePanel 等图形化调号选择器复用
+export const KEY_PRESETS: { label: string; key: KeySignatureInfo }[] = [
   { label: "C 大调", key: presetKey("C", 0, 0, "major", 0) },
   { label: "G 大调 (1♯)", key: presetKey("G", 4, 0, "major", 1) },
   { label: "D 大调 (2♯)", key: presetKey("D", 1, 0, "major", 2) },
