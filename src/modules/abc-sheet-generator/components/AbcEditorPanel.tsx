@@ -23,6 +23,8 @@ interface AbcEditorPanelProps {
   onActiveVoiceChange: (idx: number) => void;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
+  floatAnchor: { x: number; y: number };
+  onFloatAnchorChange: (anchor: { x: number; y: number }) => void;
 }
 
 function formatDuration(quarters: number, bpm: number): string {
@@ -51,6 +53,8 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   onActiveVoiceChange,
   mode,
   onModeChange,
+  floatAnchor,
+  onFloatAnchorChange,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -170,6 +174,8 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
           tune={tune}
           activeVoiceIndex={activeVoiceIndex}
           onActiveVoiceChange={onActiveVoiceChange}
+          floatAnchor={floatAnchor}
+          onFloatAnchorChange={onFloatAnchorChange}
         />
       )}
       {mode === "timeline" && (

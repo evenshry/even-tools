@@ -4,6 +4,7 @@ import ModuleHeader from "@/components/ModuleHeader";
 import AbcEditorPanel from "@/modules/abc-sheet-generator/components/AbcEditorPanel";
 import RenderSettingsPanel from "@/modules/abc-sheet-generator/components/RenderSettingsPanel";
 import ScoreCanvas from "@/modules/abc-sheet-generator/components/ScoreCanvas";
+import CanvasContextMenu, { type CanvasContextMenuState } from "@/modules/abc-sheet-generator/components/CanvasContextMenu";
 import { scoreTemplates } from "@/modules/abc-sheet-generator/data/templates";
 import { useHotkeys } from "@/modules/abc-sheet-generator/hooks/useHotkeys";
 import { useDraftStorage } from "@/modules/abc-sheet-generator/hooks/useDraftStorage";
@@ -50,6 +51,8 @@ const AbcSheetGenerator = () => {
   const [playbackProgress, setPlaybackProgress] = useState(0);
   const [currentBeat, setCurrentBeat] = useState(0);
   const [mode, setMode] = useState<"inline" | "timeline" | "code">("inline");
+  const [floatAnchor, setFloatAnchor] = useState<{ x: number; y: number }>({ x: 50, y: 230 });
+  const [ctxMenu, setCtxMenu] = useState<CanvasContextMenuState | null>(null);
 
   const playerRef = useRef<ScorePlayer | null>(null);
   const bpmRef = useRef(bpm);
@@ -306,6 +309,7 @@ const AbcSheetGenerator = () => {
   };
 
   return (
+    <>
     <Layout className="abc-sheet-generator">
       <ModuleHeader title="曲谱生成器" />
 
@@ -347,6 +351,8 @@ const AbcSheetGenerator = () => {
               onActiveVoiceChange={setActiveVoiceIndex}
               mode={mode}
               onModeChange={setMode}
+              floatAnchor={floatAnchor}
+              onFloatAnchorChange={setFloatAnchor}
             />
             <ScoreCanvas
               tune={tune}
@@ -386,6 +392,8 @@ const AbcSheetGenerator = () => {
               })}
               onMetronomeChange={setMetronomeOn}
               onSeekBeat={() => { void 0; }}
+              onNoteClick={(info) => setFloatAnchor({ x: info.clientX, y: info.clientY })}
+              onContextMenu={(info) => setCtxMenu(info)}
             />
           </div>
         )}
@@ -410,6 +418,8 @@ const AbcSheetGenerator = () => {
                 onActiveVoiceChange={setActiveVoiceIndex}
                 mode={mode}
                 onModeChange={setMode}
+              floatAnchor={floatAnchor}
+              onFloatAnchorChange={setFloatAnchor}
               />
             </div>
             <div className="abc-sheet-generator__col">
@@ -451,6 +461,8 @@ const AbcSheetGenerator = () => {
                 })}
                 onMetronomeChange={setMetronomeOn}
                 onSeekBeat={() => { void 0; }}
+              onNoteClick={(info) => setFloatAnchor({ x: info.clientX, y: info.clientY })}
+              onContextMenu={(info) => setCtxMenu(info)}
               />
             </div>
           </div>
@@ -476,6 +488,8 @@ const AbcSheetGenerator = () => {
                 onActiveVoiceChange={setActiveVoiceIndex}
                 mode={mode}
                 onModeChange={setMode}
+              floatAnchor={floatAnchor}
+              onFloatAnchorChange={setFloatAnchor}
               />
               <RenderSettingsPanel settings={settings} onChange={setSettings} />
             </div>
@@ -518,12 +532,22 @@ const AbcSheetGenerator = () => {
                 })}
                 onMetronomeChange={setMetronomeOn}
                 onSeekBeat={() => { void 0; }}
+              onNoteClick={(info) => setFloatAnchor({ x: info.clientX, y: info.clientY })}
+              onContextMenu={(info) => setCtxMenu(info)}
               />
             </div>
           </div>
         )}
       </Content>
     </Layout>
+
+    {/* 右键菜单（global fixed overlay） */}
+    <CanvasContextMenu
+      state={ctxMenu}
+      tune={tune}
+      onClose={() => setCtxMenu(null)}
+    />
+  </>
   );
 };
 

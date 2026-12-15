@@ -873,3 +873,73 @@
   width: 100%;
   max-width: none;
 }
+
+// ============ Canvas 右键菜单 ============
+.abc-context-menu {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, .18);
+  border: 1px solid #e8e8e8;
+  padding: 6px;
+  min-width: 210px;
+  z-index: 10000;
+  font-size: 13px;
+
+  &__header {
+    font-size: 11px;
+    font-weight: 600;
+    color: #888;
+    padding: 4px 8px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    border-bottom: 1px solid #f0f0f0;
+    margin-bottom: 4px;
+  }
+
+  &__section {
+    font-size: 10px;
+    color: #aaa;
+    padding: 4px 8px 2px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    font-weight: 600;
+  }
+
+  &__item {
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #333;
+    font-size: 13px;
+
+    &:hover { background: #f5f5f5; }
+    &.danger { color: #ff4d4f; &:hover { background: #fff1f0; } }
+  }
+
+  &__chords {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 8px 8px;
+  }
+
+  &__chord-btn {
+    border: 1px solid #e0e0e0;
+    background: #fff;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: serif;
+    cursor: pointer;
+
+    &:hover { background: #e6f4ff; border-color: #1677ff; color: #1677ff; }
+  }
+
+  &__footer {
+    font-size: 10px;
+    color: #bbb;
+    padding: 6px 10px 2px;
+    border-top: 1px solid #f5f5f5;
+    margin-top: 4px;
+  }
+}

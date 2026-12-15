@@ -43,6 +43,21 @@ interface ScoreCanvasProps {
   onVoiceSoloChange: (vIdx: number, v: boolean) => void;
   onMetronomeChange: (v: boolean) => void;
   onSeekBeat: (beat: number) => void;
+  // P4: Canvas 交互扩展
+  onNoteClick?: (info: {
+    noteId: number;
+    measureIndex: number;
+    voiceIndex: number;
+    clientX: number;
+    clientY: number;
+  }) => void;
+  onContextMenu?: (info: {
+    clientX: number;
+    clientY: number;
+    voiceIndex?: number;
+    measureIndex?: number;
+    hitNoteId?: number;
+  }) => void;
 }
 
 const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
@@ -71,9 +86,12 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   onVoiceSoloChange,
   onMetronomeChange,
   onSeekBeat,
+  onNoteClick,
+  onContextMenu,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hitsRef = useRef<NoteHit[]>([]);
+  const layoutRef = useRef<import("@/modules/abc-sheet-generator/utils/renderer/layout").ScoreLayout | null>(null);
   const [size, setSize] = useState({ width: settings.pageWidth, height: 480 });
   const [zoom, setZoom] = useState(1);
 
@@ -96,6 +114,7 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const result = drawScore(canvas, tune, drawOptions, dpr);
     hitsRef.current = result.hits;
+    layoutRef.current = result.layout;
     setSize({ width: result.width, height: result.height });
   }, [tune, drawOptions]);
 
@@ -197,18 +216,103 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
     win.document.body.appendChild(img);
   };
 
+  // 将 canvas 坐标（内部 pixel 单位）转换成 measure/voice 上下文
+  const locateCanvasPoint = (canvasX: number, canvasY: number) => {
+    const layout = layoutRef.current;
+    if (!layout) return null;
+    // 遍历 systems 找落在哪个 voice 上
+    for (const system of layout.systems) {
+      if (
+        canvasY >= system.staffTop - 20 &&
+        canvasY <= system.staffTop + layout.s * 14
+      ) {
+        // measure: measureStarts 二分
+        let measureIndex = -1;
+        for (let i = system.measureStarts.length - 1; i >= 0; i--) {
+          if (canvasX >= system.measureStarts[i].x) {
+            measureIndex = system.measureStarts[i].index;
+            break;
+          }
+        }
+        if (measureIndex === -1) measureIndex = 0;
+        return { voiceIndex: system.voiceIndex, measureIndex };
+      }
+    }
+    return null;
+  };
+
   const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const x = ((event.clientX - rect.left) / rect.width) * size.width;
-    const y = ((event.clientY - rect.top) / rect.height) * size.height;
+    const canvasX = ((event.clientX - rect.left) / rect.width) * size.width;
+    const canvasY = ((event.clientY - rect.top) / rect.height) * size.height;
     const hit = hitsRef.current.find(
-      (item) => x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h,
+      (item) => canvasX >= item.x && canvasX <= item.x + item.w && canvasY >= item.y && canvasY <= item.y + item.h,
     );
-    if (!hit) return;
-    const note = tune.notes.find((item) => item.id === hit.id);
-    if (!note || note.isRest || note.pitches.length === 0) return;
-    onPreviewNotes(note.pitches.map((pitch) => pitch.midi));
+    if (hit) {
+      const note = tune.notes.find((item) => item.id === hit.id);
+      if (!note) return;
+      // 找 voiceIndex
+      let voiceIndex = 0;
+      for (let v = 0; v < tune.voices.length; v++) {
+        if (tune.voices[v].notes.some((n) => n.id === hit.id)) { voiceIndex = v; break; }
+      }
+      // 试听 + 回调
+      if (!note.isRest && note.pitches.length > 0) {
+        onPreviewNotes(note.pitches.map((pitch) => pitch.midi));
+      }
+      onNoteClick?.({
+        noteId: hit.id,
+        measureIndex: note.measureIndex,
+        voiceIndex,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      });
+    } else {
+      // 没点中音符也回调（让浮动工具移到 measure 位置）
+      const loc = locateCanvasPoint(canvasX, canvasY);
+      if (loc) {
+        onNoteClick?.({
+          noteId: -1,
+          measureIndex: loc.measureIndex,
+          voiceIndex: loc.voiceIndex,
+          clientX: event.clientX,
+          clientY: event.clientY,
+        });
+      }
+    }
+  };
+
+  const handleCanvasContextMenu = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const canvasX = ((event.clientX - rect.left) / rect.width) * size.width;
+    const canvasY = ((event.clientY - rect.top) / rect.height) * size.height;
+    const hit = hitsRef.current.find(
+      (item) => canvasX >= item.x && canvasX <= item.x + item.w && canvasY >= item.y && canvasY <= item.y + item.h,
+    );
+    const loc = locateCanvasPoint(canvasX, canvasY);
+    let hitNoteId: number | undefined;
+    let voiceIndex: number | undefined;
+    let measureIndex: number | undefined;
+    if (hit) {
+      hitNoteId = hit.id;
+      for (let v = 0; v < tune.voices.length; v++) {
+        if (tune.voices[v].notes.some((n) => n.id === hit.id)) { voiceIndex = v; break; }
+      }
+      const note = tune.notes.find((n) => n.id === hit.id);
+      measureIndex = note?.measureIndex;
+    } else if (loc) {
+      voiceIndex = loc.voiceIndex;
+      measureIndex = loc.measureIndex;
+    }
+    onContextMenu?.({
+      clientX: event.clientX,
+      clientY: event.clientY,
+      voiceIndex,
+      measureIndex,
+      hitNoteId,
+    });
   };
 
   const canvasStyle: React.CSSProperties = {
@@ -294,6 +398,7 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
           className="abc-preview__canvas"
           style={canvasStyle}
           onClick={handleCanvasClick}
+          onContextMenu={handleCanvasContextMenu}
         />
         {tune.measures.length === 0 && (
           <div className="abc-preview__empty">暂无曲谱内容，请在左侧输入 ABC 记谱</div>

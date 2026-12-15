@@ -32,6 +32,7 @@ export interface DrawResult {
   width: number;
   height: number;
   hits: NoteHit[];
+  layout: ScoreLayout;
 }
 
 export interface ScoreTheme {

@@ -44,7 +44,7 @@ export function drawScore(
   canvas.width = Math.round(layout.width * ratio);
   canvas.height = Math.round(layout.height * ratio);
   const ctx = canvas.getContext("2d");
-  if (!ctx) return { width: layout.width, height: layout.height, hits: [] };
+  if (!ctx) return { width: layout.width, height: layout.height, hits: [], layout };
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, layout.width, layout.height);
   ctx.fillStyle = theme.paper;
@@ -290,7 +290,7 @@ export function drawScore(
   }
 
   ctx.restore();
-  return { width: layout.width, height: layout.height, hits: layout.hits };
+  return { width: layout.width, height: layout.height, hits: layout.hits, layout };
 }
 
 // —— 错误小节红框 ——

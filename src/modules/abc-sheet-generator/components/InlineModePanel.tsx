@@ -8,6 +8,8 @@ interface Props {
   tune: Tune;
   activeVoiceIndex: number;
   onActiveVoiceChange: (idx: number) => void;
+  floatAnchor: { x: number; y: number };
+  onFloatAnchorChange: (anchor: { x: number; y: number }) => void;
 }
 
 const KEY_OPTIONS = [
@@ -30,8 +32,21 @@ const InlineModePanel: React.FC<Props> = ({
   tune,
   activeVoiceIndex,
   onActiveVoiceChange,
+  floatAnchor,
 }) => {
   const [activeFloat, setActiveFloat] = useState<"note" | "chord" | "lyric" | "piano" | null>("note");
+
+  // 把 clientX/Y 安全 clamp 到视口（避免浮动工具跑出屏幕）
+  const clamp = (x: number, y: number) => {
+    const menuW = 280;
+    const menuH = 260;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let cx = Math.max(10, Math.min(x, vw - menuW - 10));
+    let cy = Math.max(60, Math.min(y + 16, vh - menuH - 10));
+    return { x: cx, y: cy };
+  };
+  const anchor = clamp(floatAnchor.x, floatAnchor.y);
 
   const updateHeader = (field: string, value: string) => {
     dispatchUpdateTune((draft) => {
@@ -153,15 +168,15 @@ const InlineModePanel: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 浮动工具层 */}
+      {/* 浮动工具层（位置由 Canvas 点击决定） */}
       {activeFloat === "note" && (
-        <FloatNoteEditor onClose={() => setActiveFloat(null)} />
+        <FloatNoteEditor anchor={anchor} onClose={() => setActiveFloat(null)} />
       )}
       {activeFloat === "chord" && (
-        <FloatChordPicker onClose={() => setActiveFloat(null)} />
+        <FloatChordPicker anchor={anchor} onClose={() => setActiveFloat(null)} />
       )}
       {activeFloat === "lyric" && (
-        <FloatLyricEditor onClose={() => setActiveFloat(null)} />
+        <FloatLyricEditor anchor={anchor} onClose={() => setActiveFloat(null)} />
       )}
       {activeFloat === "piano" && <MiniPiano onClose={() => setActiveFloat(null)} />}
     </div>
@@ -171,12 +186,18 @@ const InlineModePanel: React.FC<Props> = ({
 // ========== 浮动工具子组件 ==========
 
 const FloatWrap: React.FC<{
-  style: React.CSSProperties;
+  anchor: { x: number; y: number };
+  extraX?: number;
+  extraY?: number;
   title: string;
   children: React.ReactNode;
   onClose: () => void;
-}> = ({ style, title, children, onClose }) => (
-  <div className="abc-float-tool" style={style} onClick={(e) => e.stopPropagation()}>
+}> = ({ anchor, extraX = 0, extraY = 0, title, children, onClose }) => (
+  <div
+    className="abc-float-tool"
+    style={{ position: "fixed", left: anchor.x + extraX, top: anchor.y + extraY, zIndex: 1000 }}
+    onClick={(e) => e.stopPropagation()}
+  >
     <div className="abc-float-tool__header">
       <span>{title}</span>
       <button className="abc-float-tool__close" onClick={onClose}>
@@ -187,7 +208,7 @@ const FloatWrap: React.FC<{
   </div>
 );
 
-const FloatNoteEditor: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const FloatNoteEditor: React.FC<{ anchor: { x: number; y: number }; onClose: () => void }> = ({ anchor, onClose }) => {
   const notes = ["C", "D", "E", "F", "G", "A", "B", "c", "d", "e", "f", "g"];
   const accidentals = ["𝄫", "♭", "♮", "♯", "𝄪"];
   const durations = [
@@ -198,15 +219,7 @@ const FloatNoteEditor: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     { label: "1", value: 4 },
   ];
   return (
-    <FloatWrap
-      style={{
-        left: "50%",
-        top: 230,
-        transform: "translateX(-50%)",
-      }}
-      title="音符工具（点击 Canvas 谱面会移到该处）"
-      onClose={onClose}
-    >
+    <FloatWrap anchor={anchor} title="🎹 音符工具（点击 Canvas 任意位置移动）" onClose={onClose}>
       <div className="abc-float-row">
         {notes.map((n) => (
           <button key={n} className="abc-float-btn">{n}</button>
@@ -226,15 +239,11 @@ const FloatNoteEditor: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-const FloatChordPicker: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const FloatChordPicker: React.FC<{ anchor: { x: number; y: number }; onClose: () => void }> = ({ anchor, onClose }) => {
   const roots = ["C", "D", "E", "F", "G", "A", "B"];
   const types = ["", "m", "7", "maj7", "m7"];
   return (
-    <FloatWrap
-      style={{ left: "50%", top: 300, transform: "translateX(-50%)" }}
-      title="和弦标记（点击画布上方和弦位置会移到该处）"
-      onClose={onClose}
-    >
+    <FloatWrap anchor={anchor} extraY={20} title="🎵 和弦标记" onClose={onClose}>
       {roots.map((root) => (
         <div key={root} className="abc-float-row">
           {types.map((t) => (
@@ -249,12 +258,8 @@ const FloatChordPicker: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-const FloatLyricEditor: React.FC<{ onClose: () => void }> = ({ onClose }) => (
-  <FloatWrap
-    style={{ left: "50%", top: 420, transform: "translateX(-50%)" }}
-    title="歌词 syllable（点击下方歌词位置会移到该处）"
-    onClose={onClose}
-  >
+const FloatLyricEditor: React.FC<{ anchor: { x: number; y: number }; onClose: () => void }> = ({ anchor, onClose }) => (
+  <FloatWrap anchor={anchor} title="📝 歌词 syllable" onClose={onClose}>
     <textarea className="abc-float-lyric" defaultValue="闪-烁 的 星 挂 在 天 空" />
     <div className="abc-float-row" style={{ marginTop: 6 }}>
       <button className="abc-float-btn">用 - 连音节</button>
