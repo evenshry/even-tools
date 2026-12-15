@@ -1,13 +1,19 @@
 // drawSvg —— 复用 ScoreLayout 结果输出 SVG 字符串（无 Canvas 依赖）
 // 实现策略：Canvas API 是 imperative，SVG 是 declarative；我们逐类图形写 <path>/<rect>/<text>。
 // 所有几何坐标直接从 layout 结果取（staffTop、s、measureStarts 等），与 drawScore 共享同一基准。
+// 谱面元素与 drawScore 对齐：谱号/拍号/速度标/加线/符干/符尾/符杠/tie/slur/连音括号/和弦/音名/小节号。
 import type { Tune } from "@/modules/abc-sheet-generator/types";
+import { CJK_RE, splitTrailingPunct } from "@/modules/abc-sheet-generator/utils/voiceParser";
+import { pitchName } from "@/modules/abc-sheet-generator/utils/keySignature";
 import type { DrawOptions } from "./layout";
 import {
   CANVAS_PAD_BOTTOM,
   CANVAS_PAD_LEFT,
   CANVAS_PAD_RIGHT,
   CANVAS_PAD_TOP,
+  CHORD_FONT,
+  CLEF_GLYPH,
+  MUSIC_FONT,
   THEME_DARK,
   THEME_LIGHT,
   layoutScore,
@@ -16,6 +22,9 @@ import {
   CLEF_BOTTOM_DIATONIC,
   KEY_SIGNATURE_DIATONIC,
 } from "./layout";
+import { buildBeamShapes } from "./drawNotes";
+import { fitGlyph } from "./glyphMetrics";
+import { CHORD_FONT_FACE_CSS } from "./chordFontEmbed";
 
 function ink(theme: "light" | "dark") {
   return theme === "dark" ? THEME_DARK.ink : THEME_LIGHT.ink;
@@ -40,6 +49,8 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
   );
+  // 内嵌和弦字体的 @font-face（base64），导出的独立 SVG 不依赖外部字体
+  parts.push(`<defs><style>${CHORD_FONT_FACE_CSS}</style></defs>`);
   parts.push(`<rect width="100%" height="100%" fill="${paper(themeName)}"/>`);
 
   const gx = offsetX;
@@ -69,8 +80,15 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
   parts.push(`</g>`);
 
   // —— 每个 system 一个 group ——
-  for (const sys of layout.systems) {
-    parts.push(`<g transform="translate(${gx + sys.left},${gy + sys.staffTop})">`);
+  layout.systems.forEach((sys, systemIndex) => {
+    const isFirstOfVoice =
+      systemIndex === 0 || sys.voiceIndex !== layout.systems[systemIndex - 1].voiceIndex;
+    const clef = sys.voiceClef;
+    const key = sys.voiceKeyOverride ?? tune.key;
+
+    parts.push(
+      `<g transform="translate(${gx + sys.left},${gy + sys.staffTop})" font-family="'Times New Roman',serif">`,
+    );
     // 五线
     for (let line = 0; line < 5; line++) {
       const y = line * s;
@@ -80,15 +98,21 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
       );
     }
 
-    // 小节线
-    for (const bl of sys.barlines) {
-      const x = bl.x - sys.left;
-      drawBarlineSvg(parts, bl.type, x, s, themeName);
+    // 谱号（与 drawScore.drawClefGlyph 同参同机制：实测包围盒缩放定位）
+    const glyph = CLEF_GLYPH[clef];
+    const fittedClef = fitGlyph(glyph.glyph, MUSIC_FONT, glyph.targetHeight * s);
+    if (fittedClef) {
+      const clefY = glyph.centerY * s + fittedClef.baselineOffsetFromCenter;
+      parts.push(
+        `<text x="${0.25 * s}" y="${clefY}" font-family='${MUSIC_FONT}' font-size="${fittedClef.fontSize}" fill="${ink(themeName)}">${glyph.glyph}</text>`,
+      );
+    } else {
+      parts.push(
+        `<text x="${0.25 * s}" y="${glyph.fallbackBaseline * s}" font-family='${MUSIC_FONT}' font-size="${glyph.fallbackSize * s}" fill="${ink(themeName)}">${glyph.glyph}</text>`,
+      );
     }
 
     // 调号
-    const clef = sys.voiceClef;
-    const key = sys.voiceKeyOverride ?? tune.key;
     if (key.accidentals !== 0) {
       const bottomDia = CLEF_BOTTOM_DIATONIC[clef];
       const positions = key.accidentals > 0
@@ -102,12 +126,70 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
       }
     }
 
-    // 音符
+    // 拍号（每个声部第一行）——与谱号同一音乐字体、实测定位（与 drawScore.drawTimeSignature 一致）
+    if (isFirstOfVoice) {
+      const timeX = 3.15 * s + 0.35 * s + Math.abs(key.accidentals) * 0.85 * s + 1.05 * s;
+      const meterText = (text: string, centerY: number, targetHeight: number) => {
+        const fitted = fitGlyph(text, MUSIC_FONT, targetHeight * s);
+        if (fitted) {
+          return { fontSize: fitted.fontSize, y: centerY * s + fitted.baselineOffsetFromCenter };
+        }
+        return { fontSize: 2.6 * s, y: (centerY + 0.62) * s };
+      };
+      if (tune.meterLabel === "C" || tune.meterLabel === "C|") {
+        const p = meterText("C", 2, 2.4);
+        parts.push(
+          `<text x="${timeX}" y="${p.y}" text-anchor="middle" font-family='${MUSIC_FONT}' font-size="${p.fontSize}" fill="${ink(themeName)}">C</text>`,
+        );
+        if (tune.meterLabel === "C|") {
+          parts.push(
+            `<rect x="${timeX - 0.12 * s}" y="${0.85 * s}" width="${0.24 * s}" height="${2.3 * s}" fill="${ink(themeName)}"/>`,
+          );
+        }
+      } else {
+        const pNum = meterText(String(tune.meterNumerator), 1, 1.9);
+        const pDen = meterText(String(tune.meterDenominator), 3, 1.9);
+        parts.push(
+          `<text x="${timeX}" y="${pNum.y}" text-anchor="middle" font-family='${MUSIC_FONT}' font-size="${pNum.fontSize}" fill="${ink(themeName)}">${tune.meterNumerator}</text>`,
+          `<text x="${timeX}" y="${pDen.y}" text-anchor="middle" font-family='${MUSIC_FONT}' font-size="${pDen.fontSize}" fill="${ink(themeName)}">${tune.meterDenominator}</text>`,
+        );
+      }
+    }
+
+    // 速度标记（仅全曲第一行）——与 drawScore 一致：♩ 音乐字体实测缩放、同基线、墨色
+    if (systemIndex === 0) {
+      const baselineY = -1.7 * s;
+      const fittedNote = fitGlyph("♩", MUSIC_FONT, 1.7 * s);
+      let textX = 1.5 * s;
+      if (fittedNote) {
+        textX = 0.1 * s + fittedNote.bbox.width * fittedNote.scale + 0.35 * s;
+        parts.push(
+          `<text x="${0.1 * s}" y="${baselineY}" font-family='${MUSIC_FONT}' font-size="${fittedNote.fontSize}" fill="${ink(themeName)}">♩</text>`,
+        );
+      } else {
+        parts.push(
+          `<text x="${0.1 * s}" y="${baselineY}" font-family='${MUSIC_FONT}' font-size="${2.4 * s}" fill="${ink(themeName)}">♩</text>`,
+        );
+      }
+      parts.push(
+        `<text x="${textX}" y="${baselineY}" font-size="${1.45 * s}" font-weight="600" fill="${ink(themeName)}">= ${tune.tempo}</text>`,
+      );
+    }
+
+    // 小节线
+    for (const bl of sys.barlines) {
+      const x = bl.x - sys.left;
+      drawBarlineSvg(parts, bl.type, x, s, themeName);
+    }
+
+    // —— 音符 ——
     for (const ln of sys.notes) {
       if (ln.note.isRest) {
         drawRestSvg(parts, ln, s, themeName);
         continue;
       }
+      // 加线
+      drawLedgerLinesSvg(parts, ln, s, themeName);
       const hollow = ln.note.duration >= 1.9;
       for (const absY of ln.absYs) {
         const relY = absY - sys.staffTop;
@@ -115,8 +197,8 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
       }
       // 附点
       for (let dot = 0; dot < ln.note.dots; dot++) {
-        for (const absY of ln.absYs) {
-          const relY = absY - sys.staffTop;
+        for (let idx = 0; idx < ln.absYs.length; idx++) {
+          const relY = ln.absYs[idx] - sys.staffTop;
           const onLine = Math.abs(relY / s - Math.round(relY / s)) < 0.08;
           const dy = onLine ? relY - s / 2 : relY;
           const cx = ln.x - sys.left + 0.95 * s + dot * 0.42 * s;
@@ -136,10 +218,11 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
         const x = ln.x - sys.left - 1.35 * s - (accCount - 1 - idxOfThis) * 0.82 * s;
         drawAccidentalSvg(parts, pitch.effectiveAccidental, x, relY, s, themeName);
       }
-      // 和弦符号
+      // 和弦符号 —— 墨色正体，锚定在谱顶上方（高音符头时再上移避让）
       if (ln.note.chordSymbol) {
+        const chordY = Math.min(-1.6 * s, Math.min(...ln.relYs) - 1.6 * s);
         parts.push(
-          `<text x="${ln.x - sys.left}" y="${Math.min(...ln.relYs) - 1.4 * s}" text-anchor="middle" font-size="${1.2 * s}" font-style="italic" fill="${muted(themeName)}">${escapeXml(ln.note.chordSymbol)}</text>`,
+          `<text x="${ln.x - sys.left}" y="${chordY}" text-anchor="middle" font-size="${1.35 * s}" font-weight="600" font-family='${CHORD_FONT}' fill="${ink(themeName)}">${escapeXml(ln.note.chordSymbol)}</text>`,
         );
       }
       // 符干
@@ -148,10 +231,118 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
         parts.push(
           `<line x1="${ln.stemX - sys.left}" y1="${startY}" x2="${ln.stemX - sys.left}" y2="${ln.stemEndRel}" stroke="${ink(themeName)}" stroke-width="${Math.max(1, 0.115 * s)}"/>`,
         );
+        // 符尾（未成组的带符音符，与 drawStemAndFlag 同形）
+        if (ln.beamGroup < 0 && ln.flags > 0) {
+          const dir = ln.stemUp ? 1 : -1;
+          for (let flag = 0; flag < ln.flags; flag++) {
+            const baseY = ln.stemEndRel + flag * 0.75 * s * dir;
+            const x0 = ln.stemX - sys.left;
+            parts.push(
+              `<path d="M${x0} ${baseY} C${x0 + 0.95 * s} ${baseY + 0.35 * s * dir} ${x0 + 1.15 * s} ${baseY + 1.1 * s * dir} ${x0 + 0.62 * s} ${baseY + 1.7 * s * dir} C${x0 + 0.85 * s} ${baseY + 1.0 * s * dir} ${x0 + 0.7 * s} ${baseY + 0.45 * s * dir} ${x0} ${baseY + 0.2 * s * dir} Z" fill="${ink(themeName)}"/>`,
+            );
+          }
+        }
       }
     }
 
-    // 音符连线（tie/slur 简化，SVG 里都用 path）
+    // 符杠（斜四边形 + 次级梁 + 孤立小横杠，与 drawScore 共用 buildBeamShapes）
+    // buildBeamShapes 返回绝对坐标：x 减 sys.left、y 减 sys.staffTop 归位到本 system 坐标系
+    for (const shape of buildBeamShapes(sys, s)) {
+      const pts = shape.pts
+        .map(([x, y]) => `${(x - sys.left).toFixed(2)},${(y - sys.staffTop).toFixed(2)}`)
+        .join(" ");
+      parts.push(`<polygon points="${pts}" fill="${ink(themeName)}"/>`);
+    }
+
+    // tie / slur（与 drawScore.drawTie/drawSlur 同参）
+    const slurStack: typeof sys.notes[number][] = [];
+    for (let index = 0; index < sys.notes.length; index++) {
+      const item = sys.notes[index];
+      if (item.note.tieToNext) {
+        const next = sys.notes[index + 1];
+        if (next && !next.note.isRest && next.note.pitches.length > 0) {
+          const x1 = item.x - sys.left + 0.55 * s;
+          const x2 = next.x - sys.left - 0.55 * s;
+          if (x2 > x1) {
+            const y1 = item.absYs[0];
+            const y2 = next.absYs[0];
+            const dir = item.stemUp ? 1 : -1;
+            const midX = (x1 + x2) / 2;
+            const controlY = (y1 + y2) / 2 + dir * 0.95 * s;
+            parts.push(
+              `<path d="M${x1} ${y1 + dir * 0.35 * s} Q${midX} ${controlY} ${x2} ${y2 + dir * 0.35 * s}" stroke="${ink(themeName)}" stroke-width="${Math.max(1.1, 0.14 * s)}" fill="none"/>`,
+            );
+          }
+        }
+      }
+      if (item.note.slurStart) slurStack.push(item);
+      if (item.note.slurEnd && slurStack.length > 0) {
+        const start = slurStack.pop() as typeof sys.notes[number];
+        if (start !== item) {
+          const x1 = start.x - sys.left + 0.45 * s;
+          const x2 = item.x - sys.left - 0.45 * s;
+          if (x2 > x1) {
+            const topY = Math.min(...start.absYs, ...item.absYs);
+            const bottomY = Math.max(...start.absYs, ...item.absYs);
+            const above = topY < 1.6 * s;
+            const y1 = above ? topY - 0.9 * s : bottomY + 0.9 * s;
+            const bend = above ? -1.25 * s : 1.25 * s;
+            parts.push(
+              `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${y1 + bend} ${x2} ${y1}" stroke="${ink(themeName)}" stroke-width="${Math.max(1, 0.13 * s)}" fill="none"/>`,
+            );
+          }
+        }
+      }
+    }
+
+    // 连音括号（tuplet，与 drawScore.drawTuplets 同参）
+    {
+      const map = new Map<number, typeof sys.notes[number][]>();
+      for (const item of sys.notes) {
+        const id = item.note.tupletId;
+        if (id === null) continue;
+        const list = map.get(id) ?? [];
+        list.push(item);
+        map.set(id, list);
+      }
+      for (const [id, members] of map) {
+        if (members.length < 2) continue;
+        const definition = tune.tuplets.find((item) => item.id === id);
+        const topY = Math.min(...members.flatMap((item) => item.absYs), ...members.map((item) => item.stemEndY)) - 1.1 * s - sys.staffTop;
+        const x1 = members[0].x - sys.left - 0.5 * s;
+        const x2 = members[members.length - 1].x - sys.left + 0.5 * s;
+        parts.push(
+          `<path d="M${x1} ${topY + 0.4 * s} L${x1} ${topY} L${x2} ${topY} L${x2} ${topY + 0.4 * s}" stroke="${muted(themeName)}" stroke-width="${Math.max(1, 0.1 * s)}" fill="none"/>`,
+          `<text x="${(x1 + x2) / 2}" y="${topY - 0.3 * s}" text-anchor="middle" font-size="${1.15 * s}" font-weight="600" fill="${muted(themeName)}">${definition?.label ?? "3"}</text>`,
+        );
+      }
+    }
+
+    // 小节号
+    if (options.showMeasureNumbers) {
+      sys.measureStarts.forEach((start, index) => {
+        if (index === 0) return;
+        parts.push(
+          `<text x="${start.x - sys.left + 0.25 * s}" y="${-0.7 * s}" font-size="${0.95 * s}" fill="${muted(themeName)}">${start.index + 1}</text>`,
+        );
+      });
+    }
+
+    // 音名标注
+    if (options.showNoteNames) {
+      for (const item of sys.notes) {
+        if (item.note.isRest) continue;
+        const names = item.note.pitches
+          .map((pitch) =>
+            pitchName(pitch.step, pitch.octave, pitch.effectiveAccidental),
+          )
+          .join(" ");
+        parts.push(
+          `<text x="${item.x - sys.left}" y="${4 * s + 1.75 * s}" text-anchor="middle" font-size="${0.92 * s}" fill="${muted(themeName)}">${escapeXml(names)}</text>`,
+        );
+      }
+    }
+
     parts.push(`</g>`);
 
     // 歌词（独立 group，基线取自 layout 的 lyric.y——每个 verse 一行）
@@ -165,9 +356,19 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
         const syl = lyric.syllables[i];
         const lineW = Math.max(1, 0.08 * s);
         if (syl.text) {
+          // 标点紧跟句末字：字本体居中对齐音符，尾部标点挂在字右侧（SVG 无文本测量，按字数近似字宽）
+          const { base, punct } = splitTrailingPunct(syl.text);
           parts.push(
-            `<text x="${syl.x - sys.left}" y="0" text-anchor="middle" font-size="${1.2 * s}" fill="${ink(themeName)}">${escapeXml(syl.text)}</text>`,
+            `<text x="${syl.x - sys.left}" y="0" text-anchor="middle" font-size="${1.2 * s}" fill="${ink(themeName)}">${escapeXml(base)}</text>`,
           );
+          if (punct) {
+            const charW = (ch: string) =>
+              CJK_RE.test(ch) || /[\u3000-\u303F\uFF00-\uFFEF]/.test(ch) ? 1.2 * s : 0.5 * s;
+            const baseW = [...base].reduce((sum, ch) => sum + charW(ch), 0);
+            parts.push(
+              `<text x="${syl.x - sys.left + baseW / 2 + 0.05 * s}" y="0" text-anchor="start" font-size="${1.2 * s}" fill="${ink(themeName)}">${escapeXml(punct)}</text>`,
+            );
+          }
           if (syl.extension) {
             // 词内连字：画在该音节右侧（SVG 无文本测量，取近似位置）
             const x0 = syl.x - sys.left + 1.3 * s;
@@ -185,7 +386,7 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
       }
       parts.push(`</g>`);
     }
-  }
+  });
 
   parts.push(`</svg>`);
   return parts.join("\n");
@@ -274,6 +475,34 @@ function drawAccidentalSvg(
     parts.push(
       `<path d="M${x - 0.2 * s} ${y - 0.9 * s} V${y + 0.34 * s} M${x + 0.2 * s} ${y - 0.34 * s} V${y + 0.9 * s} M${x - 0.38 * s} ${y - 0.28 * s} L${x + 0.3 * s} ${y - 0.02 * s} M${x - 0.3 * s} ${y + 0.28 * s} L${x + 0.38 * s} ${y + 0.02 * s}" stroke="${color}" stroke-width="${lw}" stroke-linecap="butt"/>`,
     );
+  }
+}
+
+// 加线（与 drawPrimitives.drawLedgerLines 同参同形）
+function drawLedgerLinesSvg(
+  parts: string[],
+  note: { x: number; relYs: number[] },
+  s: number,
+  theme: string,
+) {
+  const topLineRel = 0;
+  const bottomLineRel = 4 * s;
+  const width = 1.9 * s;
+  const color = ink(theme as "light" | "dark");
+  for (const relY of note.relYs) {
+    if (relY < topLineRel - 0.01) {
+      for (let y = topLineRel - s; y >= relY - 0.01; y -= s) {
+        parts.push(
+          `<rect x="${note.x - width / 2}" y="${y - 0.065 * s}" width="${width}" height="${Math.max(1, 0.13 * s)}" fill="${color}"/>`,
+        );
+      }
+    } else if (relY > bottomLineRel + 0.01) {
+      for (let y = bottomLineRel + s; y <= relY + 0.01; y += s) {
+        parts.push(
+          `<rect x="${note.x - width / 2}" y="${y - 0.065 * s}" width="${width}" height="${Math.max(1, 0.13 * s)}" fill="${color}"/>`,
+        );
+      }
+    }
   }
 }
 

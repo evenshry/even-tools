@@ -98,6 +98,24 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
   const layoutRef = useRef<import("@/modules/abc-sheet-generator/utils/renderer/layout").ScoreLayout | null>(null);
   const [size, setSize] = useState({ width: settings.pageWidth, height: 480 });
   const [zoom, setZoom] = useState(1);
+  // 和弦字体（itim-music / Itim）是异步下载的 web font：加载完成后 force redraw，
+  // 否则首绘时 canvas/SVG 里 ♭ ♯ Δ ° º 与字母会先用回退字体并可能被缓存
+  const [fontTick, setFontTick] = useState(0);
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return;
+    let cancelled = false;
+    Promise.all([
+      document.fonts.load('400 16px "itim-music"'),
+      document.fonts.load('400 16px "Itim"'),
+    ])
+      .then(() => {
+        if (!cancelled) setFontTick((t) => t + 1);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   // 进度条拖拽中的本地 scrub 值（松手才真正 seek，避免拖动过程中反复重启播放）
   const [scrubValue, setScrubValue] = useState<number | null>(null);
 
@@ -123,7 +141,7 @@ const ScoreCanvas: React.FC<ScoreCanvasProps> = ({
     hitsRef.current = result.hits;
     layoutRef.current = result.layout;
     setSize({ width: result.width, height: result.height });
-  }, [tune, drawOptions]);
+  }, [tune, drawOptions, fontTick]);
 
   const buildExportCanvas = () => {
     const canvas = document.createElement("canvas");

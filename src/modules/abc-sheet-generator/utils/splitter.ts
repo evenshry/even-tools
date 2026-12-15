@@ -5,9 +5,14 @@
 /** 原始 source 按 V: 切分后每个声部块的内容 */
 export interface VoiceBlock {
   headerLines: { field: string; value: string; lineNo: number }[];
-  musicLines: { text: string; lineNo: number }[];
-  /** continued: w+: 续接行（接着上一行歌词的音符继续绑定，用于整首歌词逐句铺满） */
-  lyricLines: { text: string; lineNo: number; continued?: boolean }[];
+  /** 音乐行；phraseIdx = 所属乐句号（行尾 \ 续行连接的音乐行属同一乐句） */
+  musicLines: { text: string; lineNo: number; phraseIdx: number }[];
+  /**
+   * 歌词行（连续行绑定同一乐句，句内依次接排）；旧写法 w+: 与 w: 同义。
+   * phraseIdx = 锚定的乐句号：歌词紧跟其上方乐句——上方乐句没有歌词行则整句不渲染歌词。
+   * -1 表示歌词行前面还没有音乐（解析端忽略并告警）。
+   */
+  lyricLines: { text: string; lineNo: number; phraseIdx: number }[];
   voiceName: string;
   voiceShort: string;
   /** V: 行上的属性（clef=、name= 等），供 voiceParser 做声部级覆盖 */
@@ -66,6 +71,19 @@ export function splitVoiceBlocks(source: string): SplitResult {
   let currentBlock: VoiceBlock | null = null;
   let seenVoice = false;
 
+  // —— 乐句切分（状态跟随声部块：V: 交错声明时切块，各自独立跟踪）——
+  // 乐句 = 行尾 \ （ABC 续行符）连接的连续音乐行；没有 \ 的音乐行结束当前乐句。
+  // w: 行锚定其上方最近的乐句（含因 \ 尚未闭合的悬置乐句）。
+  const phraseState = new Map<VoiceBlock, { idx: number; open: boolean }>();
+  const stateOf = (b: VoiceBlock): { idx: number; open: boolean } => {
+    let s = phraseState.get(b);
+    if (!s) {
+      s = { idx: 0, open: false };
+      phraseState.set(b, s);
+    }
+    return s;
+  };
+
   const createBlock = (voiceName: string, attrs: Record<string, string>, mapKey: string | null): VoiceBlock => {
     const block: VoiceBlock = {
       headerLines: [],
@@ -94,12 +112,11 @@ export function splitVoiceBlocks(source: string): SplitResult {
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith("%")) continue;
 
-    // w+: 是续接歌词行（continued）：w: 每行都从头绑定（同旋律多段），w+: 接着上一行继续
+    // 歌词行：w: 与旧写法 w+: 同义——连续歌词行依次接排绑定，不再区分续接记号
     const headerMatch = /^([A-Za-z])(\+?):([\s\S]*)$/.exec(trimmed);
 
     if (headerMatch) {
       const field = headerMatch[1].toUpperCase();
-      const lyricContinued = headerMatch[2] === "+";
       const value = headerMatch[3].trim();
 
       if (field === "V") {
@@ -125,12 +142,18 @@ export function splitVoiceBlocks(source: string): SplitResult {
       }
 
       if (field === "W") {
-        // 必须归属到一个声部块
-        ensureDefaultBlock().lyricLines.push({
-          text: value,
-          lineNo,
-          ...(lyricContinued ? { continued: true } : {}),
-        });
+        // 必须归属到一个声部块；锚定其上方最近的乐句
+        const block = ensureDefaultBlock();
+        const st = stateOf(block);
+        const target = st.open ? st.idx : st.idx - 1;
+        block.lyricLines.push({ text: value, lineNo, phraseIdx: target });
+        // w: 行闭合它锚定的乐句：歌词本身就是乐句的收尾（"…| \ w: …"写法里
+        // 乐句永远等不到无 \ 的音乐行来闭合），下一音乐行另起一句。
+        // 连续多行 w: 不受影响：闭合后 target = idx - 1 仍指同一乐句。
+        if (target >= 0) {
+          st.open = false;
+          st.idx = target + 1;
+        }
         continue;
       }
 
@@ -143,8 +166,16 @@ export function splitVoiceBlocks(source: string): SplitResult {
       continue;
     }
 
-    // 音乐行
-    ensureDefaultBlock().musicLines.push({ text: rawLine, lineNo });
+    // 音乐行：归入当前乐句；行尾无 \ 则乐句闭合，下一音乐行另起一句
+    const block = ensureDefaultBlock();
+    const st = stateOf(block);
+    block.musicLines.push({ text: rawLine, lineNo, phraseIdx: st.idx });
+    if (trimmed.endsWith("\\")) {
+      st.open = true;
+    } else {
+      st.open = false;
+      st.idx += 1;
+    }
   }
 
   return { globalHeader, blocks };

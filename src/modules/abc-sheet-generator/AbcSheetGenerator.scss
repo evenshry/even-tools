@@ -1,3 +1,21 @@
+// 和弦符号专用音乐字体（子集：仅含 ♭ ♯ Δ ° º，字母走 CHORD_FONT 回退栈）
+@font-face {
+  font-family: "itim-music";
+  src: url("./assets/fonts/itim-music.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+// Itim 正体（手写风格拉丁字母）：和弦的字母/数字部分由它出
+@font-face {
+  font-family: "Itim";
+  src: url("./assets/fonts/Itim-400.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
 .abc-sheet-generator {
   min-height: 100vh;
   background-color: var(--et-bg-page);

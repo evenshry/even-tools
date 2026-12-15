@@ -10,8 +10,8 @@ import {
   CLEF_GLYPH,
   KEY_SIGNATURE_DIATONIC,
   MUSIC_FONT,
-  SERIF_FONT,
 } from "./layout";
+import { fitGlyph } from "./glyphMetrics";
 
 export function setFont(ctx: CanvasRenderingContext2D, size: number, family: string, weight = "normal") {
   ctx.font = `${weight} ${Math.max(1, size)}px ${family}`;
@@ -42,8 +42,16 @@ export function drawClefGlyph(
   ctx.fillStyle = theme.ink;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  setFont(ctx, geometry.size * s, MUSIC_FONT);
-  ctx.fillText(geometry.glyph, x, staffTop + geometry.baseline * s);
+  // 实测字形包围盒：高度铺满 targetHeight、包围盒中心对齐五线中心（staffTop + 2s），
+  // 不同系统字体度量差异下都稳定垂直居中。
+  const fitted = fitGlyph(geometry.glyph, MUSIC_FONT, geometry.targetHeight * s);
+  if (fitted) {
+    setFont(ctx, fitted.fontSize, MUSIC_FONT);
+    ctx.fillText(geometry.glyph, x, staffTop + geometry.centerY * s + fitted.baselineOffsetFromCenter);
+  } else {
+    setFont(ctx, geometry.fallbackSize * s, MUSIC_FONT);
+    ctx.fillText(geometry.glyph, x, staffTop + geometry.fallbackBaseline * s);
+  }
 }
 
 // 用矢量绘制升降号，避免不同字体字形位置不一致
@@ -150,18 +158,28 @@ export function drawTimeSignature(
 ) {
   ctx.fillStyle = theme.ink;
   ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  ctx.textBaseline = "alphabetic";
+  // 拍号数字用与谱号同一音乐字体（同一字体栈解析），实测包围盒定位：
+  // 分子中心在第 2 线与第 3 线之间（staffTop+1s）、分母在 +3s，各铺 1.9s 高。
+  const placeGlyph = (text: string, centerY: number, targetHeight: number) => {
+    const fitted = fitGlyph(text, MUSIC_FONT, targetHeight * s);
+    if (fitted) {
+      setFont(ctx, fitted.fontSize, MUSIC_FONT);
+      ctx.fillText(text, x, staffTop + centerY * s + fitted.baselineOffsetFromCenter);
+    } else {
+      setFont(ctx, 2.6 * s, MUSIC_FONT);
+      ctx.fillText(text, x, staffTop + (centerY + 0.62) * s);
+    }
+  };
   if (tune.meterLabel === "C" || tune.meterLabel === "C|") {
-    setFont(ctx, 3.0 * s, SERIF_FONT, "600");
-    ctx.fillText("C", x, staffTop + 2 * s);
+    placeGlyph("C", 2, 2.4);
     if (tune.meterLabel === "C|") {
       ctx.fillRect(x - 0.12 * s, staffTop + 0.85 * s, 0.24 * s, 2.3 * s);
     }
     return;
   }
-  setFont(ctx, 2.1 * s, SERIF_FONT, "600");
-  ctx.fillText(String(tune.meterNumerator), x, staffTop + s);
-  ctx.fillText(String(tune.meterDenominator), x, staffTop + 3 * s);
+  placeGlyph(String(tune.meterNumerator), 1, 1.9);
+  placeGlyph(String(tune.meterDenominator), 3, 1.9);
 }
 
 export function drawBarline(
@@ -229,16 +247,17 @@ export function drawLedgerLines(
 ) {
   const topLineRel = 0;
   const bottomLineRel = 4 * s;
-  const width = 1.55 * s;
+  // 加线要明显伸出符头两侧（符头 rx 0.63s → 宽 1.9s），过短会像漂浮的碎线
+  const width = 1.9 * s;
   ctx.fillStyle = theme.ink;
   for (const relY of note.relYs) {
     if (relY < topLineRel - 0.01) {
       for (let y = topLineRel - s; y >= relY - 0.01; y -= s) {
-        ctx.fillRect(note.x - width / 2, staffTop + y - 0.05 * s, width, Math.max(0.9, 0.1 * s));
+        ctx.fillRect(note.x - width / 2, staffTop + y - 0.065 * s, width, Math.max(1, 0.13 * s));
       }
     } else if (relY > bottomLineRel + 0.01) {
       for (let y = bottomLineRel + s; y <= relY + 0.01; y += s) {
-        ctx.fillRect(note.x - width / 2, staffTop + y - 0.05 * s, width, Math.max(0.9, 0.1 * s));
+        ctx.fillRect(note.x - width / 2, staffTop + y - 0.065 * s, width, Math.max(1, 0.13 * s));
       }
     }
   }

@@ -73,12 +73,13 @@ export function drawStemAndFlag(
   }
 }
 
-export function drawBeams(
-  ctx: CanvasRenderingContext2D,
-  system: LayoutSystem,
-  s: number,
-  theme: ScoreTheme,
-) {
+// 符杠几何（Canvas/SVG 共用）：layout 已把每成员 stemEndY 算成斜杠外缘，
+// 这里只负责把组/次级梁/孤立小横杠转成四边形顶点。
+export interface BeamShape {
+  pts: [number, number][];
+}
+
+export function buildBeamShapes(system: LayoutSystem, s: number): BeamShape[] {
   const groups = new Map<number, LayoutNote[]>();
   for (const note of system.notes) {
     if (note.beamGroup < 0) continue;
@@ -86,16 +87,27 @@ export function drawBeams(
     list.push(note);
     groups.set(note.beamGroup, list);
   }
+  const THICK = 0.44 * s;
+  const shapes: BeamShape[] = [];
   for (const members of groups.values()) {
     if (members.length < 2) continue;
     const up = members[0].stemUp;
-    const y = members[0].stemEndY + (up ? 0 : -0.5 * s);
-    const x1 = members[0].stemX;
-    const x2 = members[members.length - 1].stemX;
-    ctx.fillStyle = theme.ink;
-    ctx.fillRect(Math.min(x1, x2), y, Math.abs(x2 - x1) + 0.1 * s, 0.5 * s);
+    const ySign = up ? 1 : -1;
+    const quad = (pts: LayoutNote[], yOff: number): BeamShape => {
+      const first = pts[0];
+      const last = pts[pts.length - 1];
+      return {
+        pts: [
+          [first.stemX, first.stemEndY + yOff],
+          [last.stemX, last.stemEndY + yOff],
+          [last.stemX, last.stemEndY + yOff + ySign * THICK],
+          [first.stemX, first.stemEndY + yOff + ySign * THICK],
+        ],
+      };
+    };
+    shapes.push(quad(members, 0));
 
-    // 次级符梁（16 分、32 分音符）
+    // 次级符梁（16 分、32 分音符）：平行于主符杠，向音符头一侧偏移
     for (let level = 2; level <= 3; level++) {
       let runStart: number | null = null;
       for (let i = 0; i <= members.length; i++) {
@@ -103,16 +115,48 @@ export function drawBeams(
         if (hasLevel && runStart === null) runStart = i;
         if (!hasLevel && runStart !== null) {
           const run = members.slice(runStart, i);
-          if (run.length >= 1) {
-            const offset = (level - 1) * 0.85 * s * (up ? 1 : -1);
-            const left = run[0].stemX;
-            const right = run[run.length - 1].stemX;
-            ctx.fillRect(Math.min(left, right), y + offset, Math.abs(right - left) + 0.1 * s, 0.45 * s);
+          const yOff = (level - 1) * 0.8 * s * (up ? 1 : -1);
+          if (run.length >= 2) {
+            shapes.push(quad(run, yOff));
+          } else {
+            // 孤立十六分音符：朝组内方向伸出 1.1s 小横杠
+            const m = run[0];
+            const stubRight =
+              runStart === 0 || (runStart > 0 && runStart + run.length < members.length);
+            const x0 = m.stemX;
+            const x1 = stubRight ? x0 + 1.1 * s : x0 - 1.1 * s;
+            shapes.push({
+              pts: [
+                [x0, m.stemEndY + yOff],
+                [x1, m.stemEndY + yOff],
+                [x1, m.stemEndY + yOff + ySign * THICK],
+                [x0, m.stemEndY + yOff + ySign * THICK],
+              ],
+            });
           }
           runStart = null;
         }
       }
     }
+  }
+  return shapes;
+}
+
+export function drawBeams(
+  ctx: CanvasRenderingContext2D,
+  system: LayoutSystem,
+  s: number,
+  theme: ScoreTheme,
+) {
+  ctx.fillStyle = theme.ink;
+  for (const shape of buildBeamShapes(system, s)) {
+    ctx.beginPath();
+    ctx.moveTo(shape.pts[0][0], shape.pts[0][1]);
+    for (let i = 1; i < shape.pts.length; i++) {
+      ctx.lineTo(shape.pts[i][0], shape.pts[i][1]);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
 }
 

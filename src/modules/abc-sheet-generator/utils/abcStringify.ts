@@ -1,7 +1,7 @@
 // abcStringify: Tune 模型 → ABC 文本
 // 与 abcParser 对称，用于图形化编辑后同步回编辑器文本框
 
-import type { Tune, Voice, ScoreNote, ScorePitch, TupletInfo } from "../types";
+import type { Tune, Voice, VoiceLyric, ScoreNote, ScorePitch, TupletInfo } from "../types";
 import { dotFactor } from "./tokenizer";
 
 const STEP_LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
@@ -190,28 +190,72 @@ function voiceToMusicLines(
   return lines;
 }
 
-/** 编码歌词：w: 音节行，每个 verse 一行
- * 输出约定（与 voiceParser 一字一音口径严格一致，保证往返稳定）：
+/** 编码一条歌词行的音节序列（与 voiceParser 一字一音口径严格一致，保证往返稳定）：
  * - 有字无连字 → 独立 token（中文字符本身就是一个 token）
  * - 词内连字（ASCII 尾 "-"，如 "la-"）→ token 自带尾部 "-"
  * - 无字占位（text 为空，用户输入 "-"）→ 独立 "-"
+ * - 标点随音节文本输出（不占位语义由解析端粘字规则还原）
  */
-function voiceToLyricLines(voice: Voice): string[] {
-  const lines: string[] = [];
-  for (const ly of voice.lyrics) {
-    const parts: string[] = [];
-    for (const syl of ly.syllables) {
-      if (!syl.text) {
-        parts.push("-");
-      } else if (syl.extension) {
-        parts.push(`${syl.text}-`);
-      } else {
-        parts.push(syl.text);
-      }
+function encodeLyricLine(ly: VoiceLyric): string | null {
+  const parts: string[] = [];
+  for (const syl of ly.syllables) {
+    if (!syl.text) {
+      parts.push("-");
+    } else if (syl.extension) {
+      parts.push(`${syl.text}-`);
+    } else {
+      parts.push(syl.text);
     }
-    if (parts.length > 0) {
-      // w: = 同旋律多段（从头绑定）；w+: = 续接行（接着上一行的音符继续）
-      lines.push(`${ly.continued ? "w+" : "w"}:${parts.join(" ")}`);
+  }
+  return parts.length > 0 ? `w:${parts.join(" ")}` : null;
+}
+
+/** 有歌词的声部：按乐句分行输出（一行 = 一个乐句），歌词行紧跟自己的乐句。
+ * 乐句号来自解析端（行尾 \ 续行连接的音乐行组）；没有歌词行的乐句（前奏/间奏）单独成行、后面不跟歌词。
+ */
+function voiceToPhraseLines(
+  voice: Voice,
+  defaultLength: number,
+  allTuplets: TupletInfo[],
+): string[] | null {
+  // 乐句号 → 小节组（保持出现顺序）
+  const groups: { phraseIdx: number; measures: typeof voice.measures }[] = [];
+  const byIdx = new Map<number, { phraseIdx: number; measures: typeof voice.measures }>();
+  for (const m of voice.measures) {
+    const p = m.phraseIdx ?? 0;
+    let g = byIdx.get(p);
+    if (!g) {
+      g = { phraseIdx: p, measures: [] };
+      byIdx.set(p, g);
+      groups.push(g);
+    }
+    g.measures.push(m);
+  }
+  if (groups.length === 0) return null;
+
+  // 歌词行按乐句归组；phraseIndex 缺失（手工构造数据）时落到第一个乐句（从头绑定的自然语义）
+  const lyricsByPhrase = new Map<number, string[]>();
+  for (const ly of voice.lyrics) {
+    const text = encodeLyricLine(ly);
+    if (!text) continue;
+    const p = ly.phraseIndex ?? groups[0].phraseIdx;
+    const list = lyricsByPhrase.get(p) ?? [];
+    list.push(text);
+    lyricsByPhrase.set(p, list);
+  }
+
+  const lines: string[] = [];
+  for (const g of groups) {
+    const tokens: string[] = [];
+    g.measures.forEach((m, i) => {
+      for (const note of m.notes) {
+        tokens.push(encodeNote(note, defaultLength, allTuplets));
+      }
+      tokens.push(i === g.measures.length - 1 ? barlineToString(m.endBarline) : "|");
+    });
+    lines.push(tokens.join(" "));
+    for (const lyric of lyricsByPhrase.get(g.phraseIdx) ?? []) {
+      lines.push(lyric);
     }
   }
   return lines;
@@ -271,14 +315,19 @@ export function abcStringify(tune: Tune): string {
       lines.push(vLine.join(" "));
     }
 
-    const musicLines = voiceToMusicLines(v, defaultLength, targetBeats, tune.tuplets);
-    const lyricLines = voiceToLyricLines(v);
-
-    // 交替输出：按行索引对应（第 N 行谱配第 N 行歌词）
-    const maxLen = Math.max(musicLines.length, lyricLines.length);
-    for (let j = 0; j < maxLen; j++) {
-      if (musicLines[j]) lines.push(musicLines[j]);
-      if (lyricLines[j]) lines.push(lyricLines[j]);
+    if (v.lyrics.length > 0) {
+      // 有歌词：按乐句分行，歌词行紧跟自己的乐句（与解析端乐句锚定语义严格对应）
+      const phraseLines = voiceToPhraseLines(v, defaultLength, tune.tuplets);
+      if (phraseLines) {
+        lines.push(...phraseLines);
+      } else {
+        const musicLines = voiceToMusicLines(v, defaultLength, targetBeats, tune.tuplets);
+        lines.push(...musicLines);
+      }
+    } else {
+      // 无歌词：按拍分行（保持原行为）
+      const musicLines = voiceToMusicLines(v, defaultLength, targetBeats, tune.tuplets);
+      lines.push(...musicLines);
     }
 
     lines.push("");

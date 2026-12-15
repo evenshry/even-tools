@@ -67,15 +67,21 @@ export const THEME_DARK: ScoreTheme = {
 export const MUSIC_FONT = `"Noto Music","Bravura Text","Apple Symbols","Segoe UI Symbol",serif`;
 export const SYMBOL_FONT = `"Noto Sans Symbols 2","Apple Symbols","Segoe UI Symbol","Noto Music",serif`;
 export const SERIF_FONT = `"Times New Roman",Times,"Songti SC","Noto Serif CJK SC",serif`;
+// 和弦符号专用：itim-music 子集（仅 ♭ ♯ Δ ° º + 空格）出记号，Itim 正体出字母/数字，
+// 都缺的字符（如括号）走 Times 回退。需配合 @font-face（AbcSheetGenerator.scss）与字体预载。
+export const CHORD_FONT = `"itim-music","Itim","Times New Roman",Times,serif`;
 
 // 各谱号底线对应的自然音级（treble 底线 E4、bass 底线 G2、alto 底线 F3）
 export const CLEF_BOTTOM_DIATONIC: Record<ClefType, number> = { treble: 30, bass: 32, alto: 24 };
 
-// 谱号字形（SMuFL 区块的 Unicode 字符）
-export const CLEF_GLYPH: Record<ClefType, { glyph: string; size: number; baseline: number }> = {
-  treble: { glyph: "\u{1D11E}", size: 7.0, baseline: 5.35 },
-  bass: { glyph: "\u{1D122}", size: 5.7, baseline: 4.0 },
-  alto: { glyph: "\u{1D121}", size: 6.3, baseline: 4.85 },
+// 谱号字形（SMuFL 区块的 Unicode 字符）。
+// targetHeight/centerY（谱距单位）：实测字形包围盒后按此缩放定位——
+// 包围盒高度铺满 targetHeight、包围盒中心落在 centerY（staffTop 下方 s 的倍数），
+// 不受系统字体度量差异影响。fallbackSize/fallbackBaseline 供无测量环境（node 探针）退回。
+export const CLEF_GLYPH: Record<ClefType, { glyph: string; targetHeight: number; centerY: number; fallbackSize: number; fallbackBaseline: number }> = {
+  treble: { glyph: "\u{1D11E}", targetHeight: 6.4, centerY: 2.0, fallbackSize: 7.0, fallbackBaseline: 5.35 },
+  bass: { glyph: "\u{1D122}", targetHeight: 3.8, centerY: 1.9, fallbackSize: 5.7, fallbackBaseline: 4.0 },
+  alto: { glyph: "\u{1D121}", targetHeight: 4.4, centerY: 2.0, fallbackSize: 6.3, fallbackBaseline: 4.85 },
 };
 
 // 调号中各升降号在五线上的自然音级位置
@@ -168,18 +174,10 @@ function beatUnitForMeter(tune: Tune): number {
   return 4 / den;
 }
 
-// 把歌词行分组：续接行（w+:）并入前一条歌词线——一行谱正好一行歌词，
-// 字按音符位置连续排满；非续接行（w:，同旋律多段）自成一条线。
-function groupLyricLines(voice: Voice): { verse: number; syllables: Voice["lyrics"][number]["syllables"] }[] {
-  const lines: { verse: number; syllables: Voice["lyrics"][number]["syllables"] }[] = [];
-  for (const ly of voice.lyrics ?? []) {
-    if (ly.continued && lines.length > 0) {
-      lines[lines.length - 1].syllables.push(...ly.syllables);
-    } else {
-      lines.push({ verse: ly.verse, syllables: [...ly.syllables] });
-    }
-  }
-  return lines;
+// 歌词统一为一条连续流：连续 w: 行依次接排绑定（parser 已保证 noteIndex 依次递增），
+// 渲染时全部合并成一条歌词线——一行谱正好一行歌词，字按音符位置连续排满。
+function mergeLyricStream(voice: Voice): Voice["lyrics"][number]["syllables"] {
+  return (voice.lyrics ?? []).flatMap((ly) => ly.syllables);
 }
 
 // 在一个 system 内为声部的歌词计算绘制位置
@@ -206,24 +204,23 @@ function buildLyricLayouts(
   }
 
   const layouts: LyricLayout[] = [];
-  groupLyricLines(voice).forEach((line, i) => {
-    const syllables = line.syllables
-      .filter((syl) => systemVoiceIndexes.has(syl.noteIndex) && noteXMap.has(syl.noteIndex))
-      .map((syl) => ({
-        x: noteXMap.get(syl.noteIndex)!,
-        text: syl.text,
-        extension: syl.extension,
-        noteIndex: syl.noteIndex,
-      }))
-      .sort((a, b) => a.noteIndex - b.noteIndex);
-    if (syllables.length > 0) {
-      layouts.push({
-        verse: line.verse,
-        syllables,
-        y: staffTop + 4 * s + (3.2 + i * 2.6) * s,
-      });
-    }
-  });
+  const merged = mergeLyricStream(voice);
+  const syllables = merged
+    .filter((syl) => systemVoiceIndexes.has(syl.noteIndex) && noteXMap.has(syl.noteIndex))
+    .map((syl) => ({
+      x: noteXMap.get(syl.noteIndex)!,
+      text: syl.text,
+      extension: syl.extension,
+      noteIndex: syl.noteIndex,
+    }))
+    .sort((a, b) => a.noteIndex - b.noteIndex);
+  if (syllables.length > 0) {
+    layouts.push({
+      verse: 1,
+      syllables,
+      y: staffTop + 4 * s + 3.2 * s,
+    });
+  }
   return layouts;
 }
 
@@ -286,7 +283,6 @@ export function layoutSingleVoice(
 
   lines.forEach((line, lineIndex) => {
     const isFirst = lineIndex === 0;
-    const isLast = lineIndex === lines.length - 1;
     const headerW = clefW + keyW + (isFirst ? timeW : 0) + 0.5 * s;
 
     const notes: LayoutNote[] = [];
@@ -299,9 +295,10 @@ export function layoutSingleVoice(
       : (() => {
           const avail = contentW - headerW;
           const natural = line.reduce((sum, m) => sum + measureWidth(m), 0);
-          let s2 = avail / Math.max(1, natural);
-          if (isLast) s2 = Math.min(1, s2);
-          return Math.max(0.5, Math.min(1.7, s2));
+          // 两端对齐：整行按比例拉伸撑满内容宽度（与标准记谱一致）；
+          // 上限防稀疏行（如末行只剩一个全音符）被拉得离谱
+          const s2 = avail / Math.max(1, natural);
+          return Math.max(0.5, Math.min(2.6, s2));
         })();
 
     for (const m of line) {
@@ -366,7 +363,10 @@ export function layoutSingleVoice(
     }
     flushGroup();
 
-    // —— 符干方向 ——
+    // —— 符干方向与符杠几何 ——
+    // 参考标准记谱（drawthedots 等）：符杠随音型首尾倾斜、贴紧音符组，
+    // 符干长度自适应；旧实现把符杠水平压在组内最远 tip 上，
+    // 高音琶音组的符杠会被吊到谱面底下一大截。
     for (const members of groupMembers.values()) {
       const diatonics = members.flatMap((item) => item.note.pitches.map((pitch) => pitch.diatonic));
       const avg = diatonics.reduce((sum, value) => sum + value, 0) / Math.max(1, diatonics.length);
@@ -374,24 +374,39 @@ export function layoutSingleVoice(
       members.forEach((item) => {
         item.stemUp = up;
       });
-      let beamRel = 0;
-      let initialized = false;
+
+      const extremeOf = (item: LayoutNote) =>
+        up ? Math.min(...item.relYs) : Math.max(...item.relYs);
+
+      // 符杠基线：连接首尾成员的理想符干末端（3.5s），总斜度封顶 2.0s
+      const x1 = members[0].x;
+      const x2 = members[members.length - 1].x;
+      const span = Math.max(0.001, x2 - x1);
+      let y1 = extremeOf(members[0]) + (up ? -3.5 * s : 3.5 * s);
+      let y2 = extremeOf(members[members.length - 1]) + (up ? -3.5 * s : 3.5 * s);
+      const maxSlant = 2.0 * s;
+      const slant = y2 - y1;
+      if (Math.abs(slant) > maxSlant) {
+        y2 = y1 + Math.sign(slant) * maxSlant;
+      }
+
+      // 约束（整体平移符杠线）：
+      //   ① 每个成员符干长 ≥ 2.6s；② 符杠不穿音符头（净空 ≥ 1.2s）
+      let shift = 0;
       for (const item of members) {
-        const reference = up ? Math.min(...item.relYs) : Math.max(...item.relYs);
-        const tip = up ? reference - 3.5 * s : reference + 3.5 * s;
-        if (!initialized) {
-          beamRel = tip;
-          initialized = true;
+        const beamY = y1 + ((y2 - y1) * (item.x - x1)) / span;
+        const ext = extremeOf(item);
+        if (up) {
+          shift = Math.min(shift, ext - 2.6 * s - beamY, ext - 1.2 * s - beamY);
         } else {
-          beamRel = up ? Math.min(beamRel, tip) : Math.max(beamRel, tip);
+          shift = Math.max(shift, ext + 2.6 * s - beamY, ext + 1.2 * s - beamY);
         }
       }
-      for (const item of members) {
-        const reference = up ? Math.min(...item.relYs) : Math.max(...item.relYs);
-        beamRel = up ? Math.min(beamRel, reference - 2.35 * s) : Math.max(beamRel, reference + 2.35 * s);
-      }
+      y1 += shift;
+      y2 += shift;
+
       members.forEach((item) => {
-        item.stemEndRel = beamRel;
+        item.stemEndRel = y1 + ((y2 - y1) * (item.x - x1)) / span;
       });
     }
 
@@ -424,23 +439,26 @@ export function layoutSingleVoice(
       }
       minRel = Math.min(
         minRel,
-        item.stemUp ? item.stemEndRel - (item.flags > 0 ? 1.9 : 0.4) * s : item.stemEndRel,
+        item.stemUp ? item.stemEndRel - (item.flags > 0 ? 1.9 : 0.6) * s : item.stemEndRel,
       );
       maxRel = Math.max(
         maxRel,
-        item.stemUp ? item.stemEndRel : item.stemEndRel + (item.flags > 0 ? 1.9 : 0.4) * s,
+        item.stemUp ? item.stemEndRel : item.stemEndRel + (item.flags > 0 ? 1.9 : 0.6) * s,
       );
-      if (item.note.chordSymbol) minRel = Math.min(minRel, Math.min(...item.relYs) - 1.7 * s);
+      // 和弦符号：基线在音符头上方 1.6s，字号 1.35s → 预留 3.0s
+      if (item.note.chordSymbol) minRel = Math.min(minRel, Math.min(...item.relYs) - 3.0 * s);
       if (options.showNoteNames) maxRel = Math.max(maxRel, 4 * s + 1.9 * s);
     }
-    const topExtra = Math.max(3.0 * s, -minRel + 1.1 * s);
+    // 首行有速度标（♩=…，字号 1.9s、基线在谱顶上方 1.7s）→ 顶部基础留白加大
+    const baseTop = lineIndex === 0 && voiceIndex === 0 ? 3.8 * s : 3.0 * s;
+    const topExtra = Math.max(baseTop, -minRel + 1.1 * s);
     let bottomExtra = Math.max(2.0 * s, maxRel - 4 * s + 1.1 * s);
 
-    // 预留高度按「歌词线」条数算（续接行合并后只占一条线，不按 verse 行数）
-    const lyricLineCount = groupLyricLines(voice).length;
+    // 预留高度按「歌词线」条数算：歌词统一为一条连续流，只占一条线
+    const lyricLineCount = voice.lyrics && voice.lyrics.length > 0 ? 1 : 0;
     if (lyricLineCount > 0) {
-      // 首行 5.0s 起，每多一条线下移 2.6s（与 buildLyricLayouts 的行距一致）
-      bottomExtra = Math.max(bottomExtra, 5.0 * s + (lyricLineCount - 1) * 2.6 * s);
+      // 首行 5.0s 起
+      bottomExtra = Math.max(bottomExtra, 5.0 * s);
     }
 
     const staffTop = yCursor + topExtra;

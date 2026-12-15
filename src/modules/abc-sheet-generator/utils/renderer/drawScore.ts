@@ -1,15 +1,18 @@
 // drawScore：顶层 orchestrate —— 标题 + 循环绘制每个 system + 和弦/歌词/标签
 import type { Tune } from "@/modules/abc-sheet-generator/types";
+import { splitTrailingPunct } from "@/modules/abc-sheet-generator/utils/voiceParser";
 import { pitchName } from "@/modules/abc-sheet-generator/utils/keySignature";
 import type { DrawOptions, DrawResult, ScoreLayout } from "./layout";
 import {
   CANVAS_PAD_RIGHT,
+  CHORD_FONT,
+  MUSIC_FONT,
   SERIF_FONT,
-  SYMBOL_FONT,
   THEME_DARK,
   THEME_LIGHT,
   layoutScore,
 } from "./layout";
+import { fitGlyph } from "./glyphMetrics";
 import {
   drawBarline,
   drawClefGlyph,
@@ -115,15 +118,24 @@ export function drawScore(
       drawTimeSignature(ctx, tune, timeX, staffTop, s, theme);
     }
 
-    // 速度标记（仅首行）
+    // 速度标记（仅首行）——♩ 与文本同基线；♩ 用与谱号同一音乐字体、实测缩放到与文本相称
     if (systemIndex === 0) {
-      ctx.fillStyle = theme.muted;
+      ctx.fillStyle = theme.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      setFont(ctx, 1.9 * s, SYMBOL_FONT);
-      ctx.fillText("♩", system.left + 0.1 * s, staffTop - 1.7 * s);
-      setFont(ctx, 1.45 * s, SERIF_FONT, "500");
-      ctx.fillText(`= ${tune.tempo}`, system.left + 1.3 * s, staffTop - 1.7 * s);
+      const baselineY = staffTop - 1.7 * s;
+      const fitted = fitGlyph("♩", MUSIC_FONT, 1.7 * s);
+      let textX = system.left + 1.5 * s;
+      if (fitted) {
+        setFont(ctx, fitted.fontSize, MUSIC_FONT);
+        ctx.fillText("♩", system.left + 0.1 * s, baselineY);
+        textX = system.left + 0.1 * s + fitted.bbox.width * fitted.scale + 0.35 * s;
+      } else {
+        setFont(ctx, 2.4 * s, MUSIC_FONT);
+        ctx.fillText("♩", system.left + 0.1 * s, baselineY);
+      }
+      setFont(ctx, 1.45 * s, SERIF_FONT, "600");
+      ctx.fillText(`= ${tune.tempo}`, textX, baselineY);
     }
 
     // 小节线
@@ -186,14 +198,16 @@ export function drawScore(
       item.absYs.forEach((y) => drawNotehead(ctx, item.x, y, s, hollow, theme));
     }
 
-    // 和弦符号（文字标注，如 "C" "G7"）——画在五线谱最顶线之上
+    // 和弦符号（文字标注，如 "C" "G7"）——墨色正体，锚定谱顶上方（高音符头时上移避让）
+    // 字体：itim-music 子集出 ♭ ♯ Δ ° º，字母数字走 Times 回退
     for (const item of system.notes) {
       if (item.note.isRest || !item.note.chordSymbol) continue;
-      ctx.fillStyle = theme.muted;
+      ctx.fillStyle = theme.ink;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      setFont(ctx, 1.2 * s, "STIXGeneral,Baskerville,Times New Roman,serif", "italic");
-      ctx.fillText(item.note.chordSymbol, item.x, staffTop - 1.4 * s);
+      setFont(ctx, 1.35 * s, CHORD_FONT, "600");
+      const chordY = staffTop + Math.min(-1.6 * s, Math.min(...item.relYs) - 1.6 * s);
+      ctx.fillText(item.note.chordSymbol, item.x, chordY);
     }
 
     // 附点
@@ -279,10 +293,19 @@ export function drawScore(
           }
         }
         if (syl.text) {
-          ctx.fillText(syl.text, syl.x, lineY);
-          // text-align: center → 实际右边界 = x + width/2
-          const half = ctx.measureText(syl.text).width / 2;
-          prevRight = syl.x + half;
+          // 标点紧跟句末字：字本体居中对齐音符，尾部标点挂在字右侧不挤占居中位
+          const { base, punct } = splitTrailingPunct(syl.text);
+          ctx.fillText(base, syl.x, lineY);
+          const half = ctx.measureText(base).width / 2;
+          if (punct) {
+            const punctW = ctx.measureText(punct).width;
+            ctx.textAlign = "left";
+            ctx.fillText(punct, syl.x + half + 0.05 * s, lineY);
+            ctx.textAlign = "center";
+            prevRight = syl.x + half + 0.05 * s + punctW;
+          } else {
+            prevRight = syl.x + half;
+          }
           prevExtension = syl.extension;
         } else {
           // 无字占位（用户输入 "-"）：横线居中在该音符正下方

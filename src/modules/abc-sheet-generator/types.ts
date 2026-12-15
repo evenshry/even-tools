@@ -13,8 +13,8 @@ export interface VoiceLyric {
   verse: number; // 第几句歌词（w: 出现的先后顺序）
   syllables: LyricSyllable[];
   raw: string; // 原始行（调试用）
-  /** 续接行（w+:）：不从头绑定，接着上一行歌词最后一个音符继续，用于整首歌词逐句铺满全曲 */
-  continued?: boolean;
+  /** 绑定的乐句号：歌词行锚定其上方乐句（用 \ 续行连接的音乐行组），乐句内接排绑定 */
+  phraseIndex?: number;
 }
 
 export interface Voice {
@@ -89,6 +89,8 @@ export interface ScoreMeasure {
   notes: ScoreNote[];
   startBarline: BarlineType;
   endBarline: BarlineType;
+  /** 所属乐句号（源文本中用 \ 续行连接的音乐行组）；歌词按乐句锚定 */
+  phraseIdx?: number;
 }
 
 export interface ParseIssue {

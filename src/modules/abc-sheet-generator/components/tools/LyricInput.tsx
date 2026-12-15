@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { Button, Input, Segmented, Space, Tag } from "antd";
 import { dispatchUpdateAbc } from "@/modules/abc-sheet-generator/store/tuneStore";
-import { CJK_RE, splitLyricUnits } from "@/modules/abc-sheet-generator/utils/voiceParser";
+import { CJK_RE, isLyricPunct, splitLyricUnits } from "@/modules/abc-sheet-generator/utils/voiceParser";
 import { useActiveVoice, useActiveMeasures } from "./shared";
 import { abcStringify } from "@/modules/abc-sheet-generator/utils/abcStringify";
 import type { Tune, VoiceLyric, LyricSyllable } from "@/modules/abc-sheet-generator/types";
@@ -39,8 +39,10 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
     } else {
       const newVerse: VoiceLyric = {
         verse: insertMode === "append" ? existing.length + 1 : 1,
-        // 追加 = 续接铺满（w+:）：接着已有歌词最后一个音符继续绑定，整首歌词逐句铺满全曲
-        continued: insertMode === "append" ? true : undefined,
+        // 追加 = 接在最后已有歌词的乐句内继续绑定；替换 = 从第一个乐句绑起（phraseIndex 缺省）
+        ...(insertMode === "append" && existing.length > 0
+          ? { phraseIndex: existing[existing.length - 1].phraseIndex }
+          : {}),
         syllables: parseSyllables(trimmed),
         raw: trimmed,
       };
@@ -93,7 +95,7 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
           value={insertMode}
           options={[
             { label: "替换当前歌词", value: "replace-all" },
-            { label: "追加歌词（续接铺满）", value: "append" },
+            { label: "追加歌词（接在当前乐句后面）", value: "append" },
           ]}
           onChange={(v) => setInsertMode(v as "append" | "replace-all")}
         />
@@ -102,7 +104,7 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
       <Input.TextArea
         size="small"
         rows={3}
-        placeholder={"一闪一闪亮晶晶满天都是小星星\n（一字对一音；无字的音符用 - 占位，连续两个 - 表示连续两音无字）"}
+        placeholder={"一闪一闪亮晶晶，满天都是小星星。\n（一字对一音；无字的音符用 - 占位；标点不占位、紧跟句末字；歌词紧跟其上方乐句——前奏/间奏后面不写歌词就不会显示）"}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
@@ -144,18 +146,32 @@ const LyricInput: React.FC<Props> = ({ tune, activeVoiceIndex, onActiveVoiceChan
 // noteIndex 仅占位，真实绑定由 parseAbc 按音符顺序重排。
 function parseSyllables(input: string): LyricSyllable[] {
   const result: LyricSyllable[] = [];
+  // 待粘标点：句首/占位符后出现的标点，暂存粘给下一个有字音节
+  let pendingPunct = "";
   for (const chunk of input.trim().split(/\s+/).filter(Boolean)) {
     for (const unit of splitLyricUnits(chunk)) {
+      // 标点：不占音符位，紧跟该句最后一个字
+      if (isLyricPunct(unit)) {
+        const lastTextSyl = [...result].reverse().find((s) => s.text);
+        if (lastTextSyl) {
+          lastTextSyl.text += unit;
+        } else {
+          pendingPunct += unit;
+        }
+        continue;
+      }
       if (unit === "-" || unit === "_") {
         result.push({ text: "", extension: true, noteIndex: result.length });
       } else if (CJK_RE.test(unit)) {
-        result.push({ text: unit, extension: false, noteIndex: result.length });
+        result.push({ text: pendingPunct + unit, extension: false, noteIndex: result.length });
+        pendingPunct = "";
       } else {
         result.push({
-          text: unit.replace(/-+$/, ""),
+          text: pendingPunct + unit.replace(/-+$/, ""),
           extension: /-+$/.test(unit),
           noteIndex: result.length,
         });
+        pendingPunct = "";
       }
     }
   }

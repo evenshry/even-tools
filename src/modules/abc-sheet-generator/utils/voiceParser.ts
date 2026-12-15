@@ -45,8 +45,26 @@ interface PendingTuplet {
 // 含 CJK 的 token 按字拆开（"-" 每个占一个无字音符位）；
 // 纯 ASCII token（英文音节如 "la-"）保持整体，尾部 "-" 为词内连字。
 const CJK_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/;
+// 歌词标点：句读符号不占音符位，紧跟该句最后一个字（绑定层把它粘到前一个有字音节）
+const LYRIC_PUNCT_RE = /[，。、！？；：…—～·“”‘’《》（）【】,.;:!?'"]/;
 
-export { CJK_RE, splitLyricUnits };
+export { CJK_RE, splitLyricUnits, isLyricPunct, splitTrailingPunct };
+
+/** 判定一个拆分单元是否为纯标点（不占音符位） */
+function isLyricPunct(unit: string): boolean {
+  if (!unit) return false;
+  for (const ch of unit) {
+    if (!LYRIC_PUNCT_RE.test(ch)) return false;
+  }
+  return true;
+}
+
+/** 把音节文本拆成「字本体 + 尾部标点」：渲染时字本体居中对齐音符，标点挂在右侧 */
+function splitTrailingPunct(text: string): { base: string; punct: string } {
+  let end = text.length;
+  while (end > 0 && LYRIC_PUNCT_RE.test(text[end - 1])) end--;
+  return { base: text.slice(0, end), punct: text.slice(end) };
+}
 
 function splitLyricUnits(tok: string): string[] {
   if (!tok) return [];
@@ -54,7 +72,8 @@ function splitLyricUnits(tok: string): string[] {
   const units: string[] = [];
   let buf = "";
   for (const ch of tok) {
-    if (ch === "-" || ch === "_" || CJK_RE.test(ch)) {
+    // 标点独立成单元（绑定层粘字），不混进 ASCII buf——否则"晶，"会被当成一个音节
+    if (ch === "-" || ch === "_" || CJK_RE.test(ch) || LYRIC_PUNCT_RE.test(ch)) {
       if (buf) {
         units.push(buf);
         buf = "";
@@ -466,6 +485,8 @@ export function parseSingleVoice(
   };
 
   // —— 逐行解析声部的音乐 ——
+  // 乐句号来自 splitter：行尾 \ 续行连接的音乐行同属一句；小节打上 phraseIdx 供歌词锚定与回写。
+  const phraseStartNote = new Map<number, number>(); // 乐句号 → 该句第一个音符的全局下标
   for (const line of block.musicLines) {
     const trimmed = line.text.trim();
     const headerMatch = /^([A-Za-z]):/.exec(trimmed);
@@ -473,12 +494,27 @@ export function parseSingleVoice(
       addIssue(line.lineNo, `意外的头部字段 ${headerMatch[1]}:（音乐行开头），已忽略`, "warning");
       continue;
     }
-    parseMusic(line.text, line.lineNo);
+    // 行尾 \ 是续行记号（乐句边界信息已由 splitter 记录），不参与音符解析
+    const musicText = line.text.replace(/\s*\\\s*$/, "");
+    const measureStart = measures.length;
+    const noteStart = notes.length;
+    parseMusic(musicText, line.lineNo);
+    for (let mi = measureStart; mi < measures.length; mi++) {
+      measures[mi].phraseIdx = line.phraseIdx;
+    }
+    if (notes.length > noteStart && !phraseStartNote.has(line.phraseIdx)) {
+      phraseStartNote.set(line.phraseIdx, noteStart);
+    }
   }
 
   if (current.notes.length > 0) {
     current.endBarline = "final";
     measures.push(current);
+  }
+  // 循环外收尾的最后一个小节属于最后一个乐句
+  if (measures.length > 0 && measures[measures.length - 1].phraseIdx === undefined) {
+    const lastLine = block.musicLines[block.musicLines.length - 1];
+    measures[measures.length - 1].phraseIdx = lastLine?.phraseIdx ?? 0;
   }
 
   if (measures.length === 0) {
@@ -512,21 +548,26 @@ export function parseSingleVoice(
 
   // —— 处理歌词 ——
   const lyrics: VoiceLyric[] = [];
+  // 绑定模型：歌词行锚定其上方乐句（splitter 给出的 phraseIdx），从该乐句第一个音符绑起；
+  // 同一乐句的连续歌词行在句内依次接排。上方没有乐句/乐句无音符的歌词行整行忽略并告警——
+  // 前奏、间奏等纯音乐乐句后面没有歌词行，自然不渲染歌词。
+  const phraseCursors = new Map<number, number>(); // 乐句号 → 下一个待绑音符下标（句内接排）
+  // 待粘标点：出现在句首/占位符之后、还没有字可跟的标点，暂存到下一个有字音节上
+  let pendingPunct = "";
   for (let verseIdx = 0; verseIdx < block.lyricLines.length; verseIdx++) {
     const lyricLine = block.lyricLines[verseIdx];
-    // w: = 同旋律多段（每行都从第一个音符重新绑定，如茉莉花两段词共用旋律）；
-    // w+: = 续接行，接着上一行歌词最后一个音符继续，用于整首歌词逐句铺满全曲。
-    // 旧实现把 cursor 放在循环外，第一个 verse 吃光音符后第二个 verse 音节全被截断丢弃，
-    // 于是「追加 verse」永远只剩第一行。
-    let lyricNoteCursor = 0;
-    if (lyricLine.continued && lyrics.length > 0) {
-      const prev = lyrics[lyrics.length - 1];
-      const lastIdx = prev.syllables.length > 0
-        ? prev.syllables[prev.syllables.length - 1].noteIndex
-        : -1;
-      lyricNoteCursor = lastIdx + 1;
-    }
     const text = lyricLine.text;
+    const phrase = lyricLine.phraseIdx;
+    const phraseStart = phraseStartNote.get(phrase);
+    if (phraseStart === undefined) {
+      addIssue(
+        lyricLine.lineNo,
+        "歌词行上方没有可绑定的乐句（歌词行在音乐之前，或该乐句没有音符），已忽略",
+        "warning",
+      );
+      continue;
+    }
+    let lyricNoteCursor = phraseCursors.get(phrase) ?? phraseStart;
     const syllables: LyricSyllable[] = [];
     const tokens = text.split(/\s+/).filter((tok) => tok.length > 0);
     // 防御：歌词行误挂的小节线记号（|] :| || 等）不是音节，跳过。
@@ -542,6 +583,16 @@ export function parseSingleVoice(
 
     for (const tok of musicTokens) {
       for (const unit of splitLyricUnits(tok)) {
+        // 标点：不占音符位，紧跟该句最后一个字；句首无字可粘则暂存，粘给下一个字
+        if (isLyricPunct(unit)) {
+          const lastTextSyl = [...syllables].reverse().find((s) => s.text);
+          if (lastTextSyl) {
+            lastTextSyl.text += unit;
+          } else {
+            pendingPunct += unit;
+          }
+          continue;
+        }
         const targetIdx = nextNonRestIdx(lyricNoteCursor);
         if (targetIdx < 0) {
           if (!warnedLyrics) {
@@ -554,16 +605,19 @@ export function parseSingleVoice(
           // 无字音符占位：绑定一个音符但不显示文字（渲染端画延音横线）
           syllables.push({ text: "", extension: true, noteIndex: targetIdx });
         } else if (CJK_RE.test(unit)) {
-          syllables.push({ text: unit, extension: false, noteIndex: targetIdx });
+          syllables.push({ text: pendingPunct + unit, extension: false, noteIndex: targetIdx });
+          pendingPunct = "";
         } else {
           // 纯 ASCII 音节：尾部 "-" 表示词内连字（hyphenation）
           syllables.push({
-            text: unit.replace(/-+$/, ""),
+            text: pendingPunct + unit.replace(/-+$/, ""),
             extension: /-+$/.test(unit),
             noteIndex: targetIdx,
           });
+          pendingPunct = "";
         }
         lyricNoteCursor = targetIdx + 1;
+        phraseCursors.set(phrase, lyricNoteCursor);
       }
     }
 
@@ -572,7 +626,7 @@ export function parseSingleVoice(
         verse: verseIdx + 1,
         syllables,
         raw: text,
-        ...(lyricLine.continued ? { continued: true } : {}),
+        phraseIndex: phrase,
       });
     }
   }
