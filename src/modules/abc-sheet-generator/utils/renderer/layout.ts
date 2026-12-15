@@ -278,7 +278,7 @@ export function layoutSingleVoice(
     const measureStarts: { x: number; index: number }[] = [];
     let cursorX = padX + headerW;
 
-    let scale = forceScale !== undefined
+    const scale = forceScale !== undefined
       ? Math.max(0.5, Math.min(1.7, forceScale))
       : (() => {
           const avail = contentW - headerW;

@@ -1,16 +1,11 @@
+// AbcEditorPanel — 模式路由器（三种模式 + 共享错误 Alert + 统计）
 import React, { useRef, useState } from "react";
-import { Alert, Button, Card, Descriptions, Input, Segmented, Space, Tag } from "antd";
-import {
-  ClearOutlined,
-  CloudDownloadOutlined,
-  CopyOutlined,
-  UploadOutlined,
-  BookOutlined,
-} from "@ant-design/icons";
+import { Alert, Card, Descriptions, Segmented, Tag } from "antd";
 import type { ParseIssue, Tune } from "@/modules/abc-sheet-generator/types";
 import type { ScoreTemplate } from "@/modules/abc-sheet-generator/data/templates";
-import EditorToolsPanelV2 from "./EditorToolsPanelV2";
-import AbcReferenceDrawer from "./AbcReferenceDrawer";
+import CodeModePanel from "./CodeModePanel";
+import TimelineModePanel from "./TimelineModePanel";
+import InlineModePanel from "./InlineModePanel";
 
 interface AbcEditorPanelProps {
   value: string;
@@ -36,7 +31,7 @@ function formatDuration(quarters: number, bpm: number): string {
   return `${minutes}:${String(rest).padStart(2, "0")}`;
 }
 
-type Mode = "op" | "code";
+type Mode = "inline" | "timeline" | "code";
 
 const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   value,
@@ -53,16 +48,35 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
   activeVoiceIndex,
   onActiveVoiceChange,
 }) => {
-  const fileRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<Mode>("op");
-  const [refOpen, setRefOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("inline");
 
   const errors = tune.issues.filter((issue) => issue.severity === "error");
   const warnings = tune.issues.filter((issue) => issue.severity === "warning");
   const noteCount = tune.notes.filter((note) => !note.isRest).length;
 
   const focusLine = (lineNo: number) => {
+    if (mode !== "code") {
+      // 切到代码模式 + 聚焦
+      setMode("code");
+      setTimeout(() => {
+        const ta = textareaRef.current;
+        if (!ta) return;
+        const lines = ta.value.split("\n");
+        const targetLine = Math.max(1, Math.min(lineNo, lines.length));
+        let start = 0;
+        let curLine = 1;
+        while (curLine < targetLine && start < ta.value.length) {
+          if (ta.value[start] === "\n") curLine++;
+          start++;
+        }
+        let end = start;
+        while (end < ta.value.length && ta.value[end] !== "\n") end++;
+        ta.focus();
+        ta.setSelectionRange(start, end);
+      }, 50);
+      return;
+    }
     const ta = textareaRef.current;
     if (!ta) return;
     const lines = ta.value.split("\n");
@@ -92,19 +106,11 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
           value={mode}
           onChange={(v) => setMode(v as Mode)}
           options={[
-            { label: "🎼 操作模式", value: "op" },
-            { label: "</> 代码模式", value: "code" },
+            { label: "🎼 可视化", value: "inline" },
+            { label: "⏱ Timeline", value: "timeline" },
+            { label: "</> 代码", value: "code" },
           ]}
         />
-      }
-      extra={
-        mode === "code" ? (
-          <Space size={6}>
-            <Button size="small" onClick={() => setRefOpen(true)} icon={<BookOutlined />}>
-              参考卡
-            </Button>
-          </Space>
-        ) : undefined
       }
     >
       {/* —— 共享：错误 + 警告 —— */}
@@ -133,7 +139,7 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
                   第 {issue.line} 行{issue.column ? `, 第 ${issue.column} 列` : ""}：{issue.message}
                 </li>
               ))}
-              {errors.length > 4 && <li>其余 {errors.length - 4} 条问题已省略</li>}
+              {errors.length > 4 && <li>其余 {errors.length - 4} 条已省略</li>}
             </ul>
           }
         />
@@ -155,79 +161,35 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
         />
       )}
 
-      {/* —— 操作模式：平铺工具面板 —— */}
-      {mode === "op" && (
-        <EditorToolsPanelV2
+      {/* —— 模式渲染 —— */}
+      {mode === "inline" && (
+        <InlineModePanel
           tune={tune}
-          templateId={templateId}
-          onTemplateChange={onTemplateChange}
           activeVoiceIndex={activeVoiceIndex}
           onActiveVoiceChange={onActiveVoiceChange}
         />
       )}
-
-      {/* —— 代码模式：textarea + 工具栏 —— */}
+      {mode === "timeline" && (
+        <TimelineModePanel
+          tune={tune}
+          activeVoiceIndex={activeVoiceIndex}
+          onActiveVoiceChange={onActiveVoiceChange}
+        />
+      )}
       {mode === "code" && (
-        <>
-          <div className="abc-editor__toolbar">
-            <Space size={6} wrap>
-              <Button size="small" icon={<UploadOutlined />} onClick={() => fileRef.current?.click()}>
-                导入
-              </Button>
-              <Button size="small" icon={<CloudDownloadOutlined />} onClick={onDownload}>
-                下载 .abc
-              </Button>
-              <Button size="small" icon={<CopyOutlined />} onClick={onCopy}>
-                复制
-              </Button>
-              <Button size="small" onClick={onShare} disabled={!onShare}>
-                分享链接
-              </Button>
-              <Button size="small" danger icon={<ClearOutlined />} onClick={onClear}>
-                清空
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".abc,.txt,text/plain"
-                hidden
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onImport(file);
-                  event.target.value = "";
-                }}
-              />
-            </Space>
-            <div className="abc-editor__template-line">
-              <span className="abc-editor__template-label">模板：</span>
-              <select
-                className="abc-editor__template-select"
-                value={templateId}
-                onChange={(e) => onTemplateChange(e.target.value)}
-              >
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id} title={t.description}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <Input.TextArea
-            ref={(el) => {
-              textareaRef.current = ((el as unknown as { nativeElement?: HTMLTextAreaElement })?.nativeElement ??
-                (el as unknown as HTMLTextAreaElement | null) ??
-                null) as HTMLTextAreaElement | null;
-            }}
-            className="abc-editor__textarea"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            spellCheck={false}
-            autoSize={{ minRows: 16, maxRows: 28 }}
-            placeholder={"X:1\nT:曲名\nL:1/4\nM:4/4\nQ:1/4=100\nK:C\nC D E F | G A B c |]"}
-          />
-        </>
+        <CodeModePanel
+          value={value}
+          templateId={templateId}
+          templates={templates}
+          onChange={onChange}
+          onTemplateChange={onTemplateChange}
+          onImport={onImport}
+          onDownload={onDownload}
+          onCopy={onCopy}
+          onClear={onClear}
+          onShare={onShare}
+          textareaRef={textareaRef}
+        />
       )}
 
       {/* —— 共享：统计 —— */}
@@ -245,8 +207,6 @@ const AbcEditorPanel: React.FC<AbcEditorPanelProps> = ({
           { key: "notes", label: "音符", children: `${noteCount} 个` },
         ]}
       />
-
-      <AbcReferenceDrawer open={refOpen} onClose={() => setRefOpen(false)} />
     </Card>
   );
 };
