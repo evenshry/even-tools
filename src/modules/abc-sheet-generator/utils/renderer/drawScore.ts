@@ -118,12 +118,12 @@ export function drawScore(
       drawTimeSignature(ctx, tune, timeX, staffTop, s, theme);
     }
 
-    // 速度标记（仅首行）——♩ 与文本同基线；♩ 用与谱号同一音乐字体、实测缩放到与文本相称
+    // 速度标记（仅首行）——基线在谱顶上方 5s（与和弦线拉开身位）；♩ 音乐字体实测缩放、与文本同基线、墨色
     if (systemIndex === 0) {
       ctx.fillStyle = theme.ink;
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      const baselineY = staffTop - 1.7 * s;
+      const baselineY = staffTop - 5.0 * s;
       const fitted = fitGlyph("♩", MUSIC_FONT, 1.7 * s);
       let textX = system.left + 1.5 * s;
       if (fitted) {

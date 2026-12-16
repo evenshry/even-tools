@@ -36,12 +36,13 @@ describe("模板：五岁的小星星", () => {
     expect(lyricPhrases.size).toBe(15);
   });
 
-  it("尾奏 17 音节对齐 17 音符（12 啦 + 宝贝生日乐。标点粘末字）", () => {
+  it("尾奏 17 音节对齐 17 音符（11 啦 + 宝贝生日快乐，感叹号粘第 11 个啦）", () => {
     const tune = parseAbc(tpl.abc);
     const voice = tune.voices[0];
     const outro = voice.lyrics.find((l) => l.phraseIndex === 16)!;
     expect(outro.syllables.length).toBe(17);
-    expect(outro.syllables.filter((s) => s.text === "啦").length).toBe(12);
+    expect(outro.syllables.filter((s) => s.text.startsWith("啦")).length).toBe(11);
+    expect(outro.syllables[10].text).toBe("啦！");
     expect(outro.syllables[16].text).toBe("乐。");
   });
 

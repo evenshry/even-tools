@@ -54,8 +54,13 @@ export interface FittedGlyph {
 }
 
 /** 让字形包围盒高度 = targetHeight、包围盒中心落在指定中心线上。量不到时返回 null。 */
-export function fitGlyph(glyph: string, family: string, targetHeight: number): FittedGlyph | null {
-  const bbox = measureGlyphBBox(glyph, family);
+export function fitGlyph(
+  glyph: string,
+  family: string,
+  targetHeight: number,
+  weight = "normal",
+): FittedGlyph | null {
+  const bbox = measureGlyphBBox(glyph, family, weight);
   if (!bbox) return null;
   const glyphH = bbox.ascent + bbox.descent;
   const scale = targetHeight / glyphH;

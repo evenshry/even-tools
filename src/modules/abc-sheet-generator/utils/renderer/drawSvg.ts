@@ -14,6 +14,7 @@ import {
   CHORD_FONT,
   CLEF_GLYPH,
   MUSIC_FONT,
+  SERIF_FONT,
   THEME_DARK,
   THEME_LIGHT,
   layoutScore,
@@ -126,11 +127,11 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
       }
     }
 
-    // 拍号（每个声部第一行）——与谱号同一音乐字体、实测定位（与 drawScore.drawTimeSignature 一致）
+    // 拍号（每个声部第一行）——文字字体 Times 600（与 "= 120"/标题同字形）、实测定位（与 drawScore.drawTimeSignature 一致）
     if (isFirstOfVoice) {
       const timeX = 3.15 * s + 0.35 * s + Math.abs(key.accidentals) * 0.85 * s + 1.05 * s;
       const meterText = (text: string, centerY: number, targetHeight: number) => {
-        const fitted = fitGlyph(text, MUSIC_FONT, targetHeight * s);
+        const fitted = fitGlyph(text, SERIF_FONT, targetHeight * s, "600");
         if (fitted) {
           return { fontSize: fitted.fontSize, y: centerY * s + fitted.baselineOffsetFromCenter };
         }
@@ -139,7 +140,7 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
       if (tune.meterLabel === "C" || tune.meterLabel === "C|") {
         const p = meterText("C", 2, 2.4);
         parts.push(
-          `<text x="${timeX}" y="${p.y}" text-anchor="middle" font-family='${MUSIC_FONT}' font-size="${p.fontSize}" fill="${ink(themeName)}">C</text>`,
+          `<text x="${timeX}" y="${p.y}" text-anchor="middle" font-family='${SERIF_FONT}' font-weight="600" font-size="${p.fontSize}" fill="${ink(themeName)}">C</text>`,
         );
         if (tune.meterLabel === "C|") {
           parts.push(
@@ -150,15 +151,15 @@ export function drawSvg(tune: Tune, options: DrawOptions): string {
         const pNum = meterText(String(tune.meterNumerator), 1, 1.9);
         const pDen = meterText(String(tune.meterDenominator), 3, 1.9);
         parts.push(
-          `<text x="${timeX}" y="${pNum.y}" text-anchor="middle" font-family='${MUSIC_FONT}' font-size="${pNum.fontSize}" fill="${ink(themeName)}">${tune.meterNumerator}</text>`,
-          `<text x="${timeX}" y="${pDen.y}" text-anchor="middle" font-family='${MUSIC_FONT}' font-size="${pDen.fontSize}" fill="${ink(themeName)}">${tune.meterDenominator}</text>`,
+          `<text x="${timeX}" y="${pNum.y}" text-anchor="middle" font-family='${SERIF_FONT}' font-weight="600" font-size="${pNum.fontSize}" fill="${ink(themeName)}">${tune.meterNumerator}</text>`,
+          `<text x="${timeX}" y="${pDen.y}" text-anchor="middle" font-family='${SERIF_FONT}' font-weight="600" font-size="${pDen.fontSize}" fill="${ink(themeName)}">${tune.meterDenominator}</text>`,
         );
       }
     }
 
-    // 速度标记（仅全曲第一行）——与 drawScore 一致：♩ 音乐字体实测缩放、同基线、墨色
+    // 速度标记（仅全曲第一行）——与 drawScore 一致：基线谱顶上方 5s、♩ 音乐字体实测缩放、同基线、墨色
     if (systemIndex === 0) {
-      const baselineY = -1.7 * s;
+      const baselineY = -5 * s;
       const fittedNote = fitGlyph("♩", MUSIC_FONT, 1.7 * s);
       let textX = 1.5 * s;
       if (fittedNote) {

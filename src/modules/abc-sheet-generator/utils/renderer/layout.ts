@@ -449,7 +449,7 @@ export function layoutSingleVoice(
       if (item.note.chordSymbol) minRel = Math.min(minRel, Math.min(...item.relYs) - 3.0 * s);
       if (options.showNoteNames) maxRel = Math.max(maxRel, 4 * s + 1.9 * s);
     }
-    // 首行有速度标（♩=…，字号 1.9s、基线在谱顶上方 1.7s）→ 顶部基础留白加大
+    // 首行有速度标（♩=…，基线在谱顶上方 5s）——谱面位置不动，速度标相对谱顶净抬高（与和弦线拉开身位）
     const baseTop = lineIndex === 0 && voiceIndex === 0 ? 3.8 * s : 3.0 * s;
     const topExtra = Math.max(baseTop, -minRel + 1.1 * s);
     let bottomExtra = Math.max(2.0 * s, maxRel - 4 * s + 1.1 * s);

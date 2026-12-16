@@ -10,6 +10,7 @@ import {
   CLEF_GLYPH,
   KEY_SIGNATURE_DIATONIC,
   MUSIC_FONT,
+  SERIF_FONT,
 } from "./layout";
 import { fitGlyph } from "./glyphMetrics";
 
@@ -159,15 +160,15 @@ export function drawTimeSignature(
   ctx.fillStyle = theme.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  // 拍号数字用与谱号同一音乐字体（同一字体栈解析），实测包围盒定位：
+  // 拍号用文字字体（Times 600，与速度标 "= 120" / 标题同字形），实测包围盒定位：
   // 分子中心在第 2 线与第 3 线之间（staffTop+1s）、分母在 +3s，各铺 1.9s 高。
   const placeGlyph = (text: string, centerY: number, targetHeight: number) => {
-    const fitted = fitGlyph(text, MUSIC_FONT, targetHeight * s);
+    const fitted = fitGlyph(text, SERIF_FONT, targetHeight * s, "600");
     if (fitted) {
-      setFont(ctx, fitted.fontSize, MUSIC_FONT);
+      setFont(ctx, fitted.fontSize, SERIF_FONT, "600");
       ctx.fillText(text, x, staffTop + centerY * s + fitted.baselineOffsetFromCenter);
     } else {
-      setFont(ctx, 2.6 * s, MUSIC_FONT);
+      setFont(ctx, 2.6 * s, SERIF_FONT, "600");
       ctx.fillText(text, x, staffTop + (centerY + 0.62) * s);
     }
   };
