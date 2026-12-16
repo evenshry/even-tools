@@ -93,6 +93,24 @@
   margin-left: auto;
   flex-shrink: 0;
   min-width: 0;
+
+  .github_link {
+    margin-left: 10px;
+    margin-right: 10px;
+    font-size: var(--et-fs-sm);
+    font-weight: var(--et-fw-medium);
+    color: var(--et-muted-foreground);
+    text-decoration: none;
+    transition: color var(--et-transition);
+
+    &:hover {
+      color: var(--et-foreground);
+    }
+
+    &.is-active {
+      color: var(--et-foreground);
+    }
+  }
 }
 
 // —— Top Nav 水平菜单 ——

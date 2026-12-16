@@ -125,9 +125,6 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
             <span className="et-header__brand-name">etools</span>
           </Link>
           <nav className="et-header__nav">
-            <Link to="/" className="et-header__nav-link is-active">
-              首页
-            </Link>
             <a
               href="https://github.com/evenshry/even-tools"
               target="_blank"

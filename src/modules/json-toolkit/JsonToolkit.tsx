@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Layout, Tabs, Select, Button, Space, message } from "antd";
+import { Layout, Tabs, Select, Button, Space, message, Card } from "antd";
 import {
   CheckCircleOutlined,
   NodeIndexOutlined,
@@ -20,19 +20,10 @@ import JsonEscapeTool from "@/modules/json-toolkit/components/JsonEscapeTool";
 import JsonValidator from "@/modules/json-toolkit/components/JsonValidator";
 import { samples } from "@/modules/json-toolkit/data/samples";
 import type { JsonToolkitTypes } from "@/modules/json-toolkit/data/interface";
-import {
-  formatJson,
-  minifyJson,
-  computeStats,
-  byteSize,
-  getIndentString,
-} from "@/modules/json-toolkit/utils/jsonUtils";
-import {
-  analyzeJson,
-  mapDiagnosticsToPaths,
-  buildErrorNodesFromDiagnostics,
-} from "@/modules/json-toolkit/utils/jsonDiagnostics";
+import { formatJson, minifyJson, computeStats, byteSize, getIndentString } from "@/modules/json-toolkit/utils/jsonUtils";
+import { analyzeJson, mapDiagnosticsToPaths, buildErrorNodesFromDiagnostics } from "@/modules/json-toolkit/utils/jsonDiagnostics";
 import "@/modules/json-toolkit/JsonToolkit.scss";
+import Text from "antd/es/typography/Text";
 
 const { Content } = Layout;
 
@@ -75,13 +66,10 @@ const JsonToolkit = () => {
   }, [displayData, indent]);
 
   // 严格格式化：原文无效时提示先修复，避免静默改写用户输入
-  const reformat = (style: JsonToolkitTypes.IndentStyle) =>
-    style === 0 ? minifyJson(rawText) : formatJson(rawText, style);
+  const reformat = (style: JsonToolkitTypes.IndentStyle) => (style === 0 ? minifyJson(rawText) : formatJson(rawText, style));
 
   const reportFormatError = (error: string) => {
-    message.error(
-      status === "fixed" ? "原文存在语法问题，请先在「校验结果」中一键修复" : error,
-    );
+    message.error(status === "fixed" ? "原文存在语法问题，请先在「校验结果」中一键修复" : error);
   };
 
   const handleFormat = () => {
@@ -138,10 +126,7 @@ const JsonToolkit = () => {
     }
   };
 
-  const rowHint = useMemo(
-    () => `${rawText.length} 字符 / ${byteSize(rawText)} 字节 / ${rawText.split("\n").length} 行`,
-    [rawText],
-  );
+  const rowHint = useMemo(() => `${rawText.length} 字符 / ${byteSize(rawText)} 字节 / ${rawText.split("\n").length} 行`, [rawText]);
 
   // 为无法解析的字段构建错误节点，用于补全树结构
   const errorNodes = useMemo(() => {
@@ -164,9 +149,7 @@ const JsonToolkit = () => {
     }
     const filtered: Record<string, JsonToolkitTypes.JsonDiagnosticError[]> = {};
     for (const [p, diags] of Object.entries(raw)) {
-      const kept = diags.filter(
-        (d) => !covered.some((r) => r.path === p && d.position >= r.start && d.position < r.end),
-      );
+      const kept = diags.filter((d) => !covered.some((r) => r.path === p && d.position >= r.start && d.position < r.end));
       if (kept.length > 0) filtered[p] = kept;
     }
     return filtered;
@@ -223,21 +206,6 @@ const JsonToolkit = () => {
             />
           </div>
         }
-        extra={
-          <Space>
-            <Select
-              placeholder="载入示例"
-              style={{ width: 180 }}
-              onChange={handleLoadSample}
-              options={samples.map((s) => ({
-                label: s.name,
-                value: s.id,
-              }))}
-              suffixIcon={null}
-            />
-            <Button onClick={() => setRawText(samples[0].content)}>重置示例</Button>
-          </Space>
-        }
       />
 
       <Content className="json-toolkit__content">
@@ -261,6 +229,21 @@ const JsonToolkit = () => {
                 depth={stats?.depth}
                 keys={stats?.keys}
               />
+              <Card styles={{ root: { marginTop: 10 }, body: { padding: 12 } }}>
+                <Space>
+                  <Text>载入示例：</Text>
+                  <Select
+                    placeholder="选择示例"
+                    style={{ width: 180 }}
+                    onChange={handleLoadSample}
+                    options={samples.map((s) => ({
+                      label: s.name,
+                      value: s.id,
+                    }))}
+                  />
+                  <Button onClick={() => setRawText(samples[0].content)}>重置示例</Button>
+                </Space>
+              </Card>
             </div>
 
             {/* 右侧：预览区（默认可视化树） */}
@@ -327,11 +310,7 @@ const JsonToolkit = () => {
                       ),
                       children: (
                         <div className="json-toolkit__preview-body">
-                          {displayData !== undefined ? (
-                            <JsonStats stats={stats} />
-                          ) : (
-                            <JsonValidator {...validatorProps} />
-                          )}
+                          {displayData !== undefined ? <JsonStats stats={stats} /> : <JsonValidator {...validatorProps} />}
                         </div>
                       ),
                     },

@@ -72,6 +72,8 @@
   color: var(--et-muted-foreground);
   text-decoration: none;
   transition: color var(--et-transition);
+  margin-left: 10px;
+  margin-right: 10px;
 
   &:hover {
     color: var(--et-foreground);
@@ -94,7 +96,8 @@
   color: var(--et-foreground);
   cursor: pointer;
   font-size: 16px;
-  transition: color var(--et-transition),
+  transition:
+    color var(--et-transition),
     border-color var(--et-transition),
     background var(--et-transition);
 
@@ -116,16 +119,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(
-      circle at 30% 30%,
-      color-mix(in srgb, var(--et-brand-soft) 80%, transparent) 0%,
-      transparent 45%
-    ),
-    radial-gradient(
-      circle at 70% 60%,
-      color-mix(in srgb, var(--et-brand-soft) 50%, transparent) 0%,
-      transparent 40%
-    );
+    radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--et-brand-soft) 80%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 70% 60%, color-mix(in srgb, var(--et-brand-soft) 50%, transparent) 0%, transparent 40%);
   animation: et-glow-shift 16s ease-in-out infinite alternate;
 }
 
@@ -184,13 +179,14 @@
   border: 1px solid var(--et-border);
   border-radius: var(--et-radius-full);
   box-shadow: var(--et-shadow-md);
-  transition: border-color var(--et-transition),
+  transition:
+    border-color var(--et-transition),
     box-shadow var(--et-transition);
 
   &:focus-within {
     border-color: var(--et-brand-border);
-    box-shadow: 0 0 0 3px
-        color-mix(in srgb, var(--et-ring) 18%, transparent),
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--et-ring) 18%, transparent),
       var(--et-shadow-md);
   }
 }
@@ -273,7 +269,8 @@
   border-radius: var(--et-radius-full);
   cursor: pointer;
   font-family: var(--et-font-sans);
-  transition: transform var(--et-transition-fast),
+  transition:
+    transform var(--et-transition-fast),
     background var(--et-transition),
     color var(--et-transition),
     border-color var(--et-transition),
@@ -320,7 +317,8 @@
   box-shadow: var(--et-shadow-sm);
   text-decoration: none;
   color: inherit;
-  transition: transform var(--et-transition),
+  transition:
+    transform var(--et-transition),
     border-color var(--et-transition),
     box-shadow var(--et-transition);
 
@@ -351,7 +349,8 @@
   background: var(--et-brand-soft);
   border-radius: var(--et-radius-full);
   font-size: 20px;
-  transition: background var(--et-transition),
+  transition:
+    background var(--et-transition),
     color var(--et-transition);
 }
 
@@ -363,7 +362,8 @@
   color: var(--et-primary);
   font-size: 18px;
   transform: translateX(-6px);
-  transition: opacity var(--et-transition),
+  transition:
+    opacity var(--et-transition),
     transform var(--et-transition);
   pointer-events: none;
 }
@@ -428,7 +428,8 @@
 .et-reveal {
   opacity: 0;
   transform: translateY(20px);
-  transition: opacity 0.55s var(--et-transition-slow),
+  transition:
+    opacity 0.55s var(--et-transition-slow),
     transform 0.55s var(--et-transition-slow);
 
   &.visible {

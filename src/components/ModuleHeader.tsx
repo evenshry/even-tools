@@ -8,7 +8,6 @@ import "@/components/ModuleHeader.scss";
 
 interface ModuleHeaderProps {
   title?: string;
-  extra?: React.ReactNode;
   center?: React.ReactNode;
 }
 
@@ -18,7 +17,7 @@ const CATEGORY_GROUPS: Record<string, string[]> = {
   生活工具: ["unit-converter", "habit-tracker"],
 };
 
-const ModuleHeader: React.FC<ModuleHeaderProps> = ({ title, extra, center }) => {
+const ModuleHeader: React.FC<ModuleHeaderProps> = ({ title, center }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -86,7 +85,11 @@ const ModuleHeader: React.FC<ModuleHeaderProps> = ({ title, extra, center }) => 
             triggerSubMenuAction="hover"
           />
         </div>
-        {extra && <div className="module-header__extra">{extra}</div>}
+
+        <a href="https://github.com/evenshry/even-tools" target="_blank" rel="noreferrer" className="github_link">
+          GitHub
+        </a>
+
         <ThemeToggle />
       </div>
     </header>
