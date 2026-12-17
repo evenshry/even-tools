@@ -5,9 +5,9 @@ import {
   NodeIndexOutlined,
   SearchOutlined,
   SwapOutlined,
-  FileTextOutlined,
   BarChartOutlined,
   BlockOutlined,
+  ApiOutlined,
 } from "@ant-design/icons";
 import ModuleHeader from "@/components/ModuleHeader";
 import JsonEditor from "@/modules/json-toolkit/components/JsonEditor";
@@ -16,18 +16,19 @@ import JsonTreeViewer from "@/modules/json-toolkit/components/JsonTreeViewer";
 import JsonStats from "@/modules/json-toolkit/components/JsonStats";
 import JsonPathQuery from "@/modules/json-toolkit/components/JsonPathQuery";
 import JsonConverter from "@/modules/json-toolkit/components/JsonConverter";
+import JsonTypesGenerator from "@/modules/json-toolkit/components/JsonTypesGenerator";
 import JsonEscapeTool from "@/modules/json-toolkit/components/JsonEscapeTool";
 import JsonValidator from "@/modules/json-toolkit/components/JsonValidator";
 import { samples } from "@/modules/json-toolkit/data/samples";
 import type { JsonToolkitTypes } from "@/modules/json-toolkit/data/interface";
-import { formatJson, minifyJson, computeStats, byteSize, getIndentString } from "@/modules/json-toolkit/utils/jsonUtils";
+import { formatJson, minifyJson, computeStats, byteSize } from "@/modules/json-toolkit/utils/jsonUtils";
 import { analyzeJson, mapDiagnosticsToPaths, buildErrorNodesFromDiagnostics } from "@/modules/json-toolkit/utils/jsonDiagnostics";
 import "@/modules/json-toolkit/JsonToolkit.scss";
 import Text from "antd/es/typography/Text";
 
 const { Content } = Layout;
 
-type PreviewTab = "tree" | "format" | "stats" | "path" | "convert" | "validate";
+type PreviewTab = "tree" | "stats" | "path" | "convert" | "types" | "validate";
 
 const JsonToolkit = () => {
   const [rawText, setRawText] = useState<string>(samples[0].content);
@@ -56,16 +57,6 @@ const JsonToolkit = () => {
   }, [displayData, rawText]);
 
   // 输出预览（根据 indent 实时格式化）
-  const formattedOutput = useMemo(() => {
-    if (displayData === undefined) return "";
-    try {
-      return JSON.stringify(displayData, null, getIndentString(indent));
-    } catch {
-      return "";
-    }
-  }, [displayData, indent]);
-
-  // 严格格式化：原文无效时提示先修复，避免静默改写用户输入
   const reformat = (style: JsonToolkitTypes.IndentStyle) => (style === 0 ? minifyJson(rawText) : formatJson(rawText, style));
 
   const reportFormatError = (error: string) => {
@@ -278,54 +269,17 @@ const JsonToolkit = () => {
                       ),
                     },
                     {
-                      key: "format",
+                      key: "types",
                       label: (
                         <span>
-                          <FileTextOutlined />
-                          格式化预览
+                          <ApiOutlined />
+                          类型生成
                         </span>
                       ),
                       children: (
                         <div className="json-toolkit__preview-body">
                           {displayData !== undefined ? (
-                            <JsonOutput
-                              title={dataValid ? "格式化输出" : "格式化输出（已按自动修复结果预览）"}
-                              content={formattedOutput}
-                              language="json"
-                              emptyText="输入 JSON 后此处显示格式化结果"
-                            />
-                          ) : (
-                            <JsonValidator {...validatorProps} />
-                          )}
-                        </div>
-                      ),
-                    },
-                    {
-                      key: "stats",
-                      label: (
-                        <span>
-                          <BarChartOutlined />
-                          统计分析
-                        </span>
-                      ),
-                      children: (
-                        <div className="json-toolkit__preview-body">
-                          {displayData !== undefined ? <JsonStats stats={stats} /> : <JsonValidator {...validatorProps} />}
-                        </div>
-                      ),
-                    },
-                    {
-                      key: "path",
-                      label: (
-                        <span>
-                          <SearchOutlined />
-                          路径查询
-                        </span>
-                      ),
-                      children: (
-                        <div className="json-toolkit__preview-body">
-                          {displayData !== undefined ? (
-                            <JsonPathQuery data={displayData} dataValid={hasUsableData} />
+                            <JsonTypesGenerator data={displayData} dataValid={hasUsableData} />
                           ) : (
                             <JsonValidator {...validatorProps} />
                           )}
@@ -351,6 +305,24 @@ const JsonToolkit = () => {
                       ),
                     },
                     {
+                      key: "path",
+                      label: (
+                        <span>
+                          <SearchOutlined />
+                          路径查询
+                        </span>
+                      ),
+                      children: (
+                        <div className="json-toolkit__preview-body">
+                          {displayData !== undefined ? (
+                            <JsonPathQuery data={displayData} dataValid={hasUsableData} />
+                          ) : (
+                            <JsonValidator {...validatorProps} />
+                          )}
+                        </div>
+                      ),
+                    },
+                    {
                       key: "validate",
                       label: (
                         <span>
@@ -361,6 +333,20 @@ const JsonToolkit = () => {
                       children: (
                         <div className="json-toolkit__preview-body">
                           <JsonValidator {...validatorProps} />
+                        </div>
+                      ),
+                    },
+                    {
+                      key: "stats",
+                      label: (
+                        <span>
+                          <BarChartOutlined />
+                          统计分析
+                        </span>
+                      ),
+                      children: (
+                        <div className="json-toolkit__preview-body">
+                          {displayData !== undefined ? <JsonStats stats={stats} /> : <JsonValidator {...validatorProps} />}
                         </div>
                       ),
                     },
