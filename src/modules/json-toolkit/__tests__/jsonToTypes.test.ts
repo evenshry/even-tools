@@ -168,15 +168,90 @@ describe("jsonToTypes 去重与非对象根", () => {
   });
 });
 
+describe("jsonToTypes 命名空间", () => {
+  const data = { users: [{ id: 1, tags: [{ name: "x" }] }] };
+
+  it("useNamespace 生成 declare namespace，名称独立于根类型名，子类型不带根名前缀", () => {
+    const { code } = jsonToTypes(data, { useNamespace: true, rootName: "ApiResp", namespaceName: "Models" });
+    expect(code).toContain("declare namespace Models {");
+    expect(code).not.toContain("export namespace");
+    expect(code).not.toContain("  namespace ");
+    expect(code).toContain("export interface ApiResp {");
+    expect(code).toContain("users: UsersItem[];");
+    expect(code).toContain("interface UsersItem {");
+    expect(code).toContain("tags: UsersItemTagsItem[];");
+    expect(code).not.toContain("ApiRespUsersItem");
+  });
+
+  it("namespace 内部成员仍按 exportTypes 输出", () => {
+    const { code } = jsonToTypes({ a: 1 }, { useNamespace: true, namespaceName: "NS", exportTypes: false });
+    expect(code).toContain("declare namespace NS {");
+    expect(code).not.toContain("export");
+  });
+
+  it("namespaceName 为空时回退根类型名", () => {
+    const { code } = jsonToTypes({ a: 1 }, { useNamespace: true, rootName: "ApiResp", namespaceName: "  " });
+    expect(code).toContain("declare namespace ApiResp {");
+  });
+
+  it("namespace 内子类型与根同名时自动避让，根类型保留原名", () => {
+    const { code } = jsonToTypes({ apiResp: { x: 1 } }, { useNamespace: true, rootName: "ApiResp", namespaceName: "Models" });
+    expect(code).toContain("namespace Models {");
+    expect(code).toContain("export interface ApiResp {");
+    expect(code).toContain("apiResp: ApiResp2;");
+    expect(code).toContain("export interface ApiResp2 {");
+  });
+
+  it("namespace + 数组根生成无前缀的元素类型", () => {
+    const { code } = jsonToTypes([{ x: 1 }], { useNamespace: true, rootName: "List", namespaceName: "Models" });
+    expect(code).toContain("declare namespace Models {");
+    expect(code).toContain("export type List = Item[];");
+    expect(code).toContain("export interface Item {");
+  });
+});
+
+describe("jsonToTypes 根层级", () => {
+  it("rootLevel=2 跳过标量包装字段", () => {
+    const resp = { code: 0, message: "ok", data: { list: [{ a: 1 }] } };
+    const { code } = jsonToTypes(resp, { rootLevel: 2 });
+    expect(code).toContain("list:");
+    expect(code).not.toContain("code:");
+    expect(code).not.toContain("message:");
+  });
+
+  it("rootLevel 深入数组取第一个元素", () => {
+    const { code } = jsonToTypes([[{ x: 1 }, { y: 2 }]], { rootLevel: 2 });
+    expect(code).toContain("export type RootObject = RootObjectItem[];");
+    expect(code).toContain("x?: number;");
+    expect(code).toContain("y?: number;");
+  });
+
+  it("rootLevel 超出深度时停在最深对象层", () => {
+    const { code } = jsonToTypes({ a: { b: 1 } }, { rootLevel: 5 });
+    expect(code).toContain("b: number;");
+  });
+
+  it("rootLevel=1 保持默认行为", () => {
+    const { code } = jsonToTypes({ code: 0, data: { a: 1 } });
+    expect(code).toContain("code: number;");
+    expect(code).toContain("data: RootObjectData;");
+  });
+});
+
 describe("jsonToTypes 默认选项", () => {
   it("默认选项符合预期", () => {
     expect(defaultJsonToTypesOptions).toEqual({
       rootName: "RootObject",
+      useNamespace: false,
+      namespaceName: "NS",
+      rootLevel: 1,
       exportTypes: true,
       readonlyProps: false,
       optionalMode: "auto",
       literalUnions: true,
       nullHandling: "union",
+      propOrder: "original",
+      withJsdoc: false,
     });
   });
 
