@@ -11,6 +11,7 @@ import {
   CalendarOutlined,
   AppstoreOutlined,
   SoundOutlined,
+  ApiOutlined,
 } from "@ant-design/icons";
 
 // 工具 id → 线性图标映射（替代跨平台不一致的 emoji）
@@ -25,6 +26,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   "unit-converter": <SwapOutlined />,
   "habit-tracker": <CalendarOutlined />,
   "abc-sheet-generator": <SoundOutlined />,
+  "even-capture": <ApiOutlined />,
 };
 
 interface ToolIconProps {

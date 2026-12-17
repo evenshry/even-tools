@@ -12,7 +12,7 @@ interface ModuleHeaderProps {
 }
 
 const CATEGORY_GROUPS: Record<string, string[]> = {
-  开发工具: ["regex-sandbox", "bluetooth-printer", "barcode-generator", "json-toolkit"],
+  开发工具: ["regex-sandbox", "bluetooth-printer", "barcode-generator", "json-toolkit", "even-capture"],
   设计工具: ["abc-sheet-generator", "color-calculator", "visual-page-builder", "floor-plan-generator"],
   生活工具: ["unit-converter", "habit-tracker"],
 };

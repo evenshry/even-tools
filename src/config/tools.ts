@@ -48,6 +48,15 @@ export const tools: Tool[] = [
     keywords: "json 格式化 压缩 校验 JSONPath 转换 统计",
   },
   {
+    id: "even-capture",
+    name: "网络抓包工具",
+    description: "Even Capture 桌面抓包工具：HTTPS 明文、断点改包、重放重写、弱网模拟、WebSocket 采集，支持 macOS 与 Windows 下载",
+    icon: "📡",
+    category: "开发工具",
+    path: "/even-capture",
+    keywords: "capture 抓包 charles http https 代理 断点 弱网 websocket 下载",
+  },
+  {
     id: "abc-sheet-generator",
     name: "曲谱生成器",
     description: "用 ABC 记谱法编写旋律，实时生成 Canvas 五线谱，支持调号、拍号、和弦、连音线、反复记号、播放试听与 PNG 导出",

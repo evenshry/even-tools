@@ -10,6 +10,7 @@ import BluetoothPrinter from "@/modules/bluetooth-printer";
 import BarcodeGenerator from "@/modules/barcode-generator";
 import JsonToolkit from "@/modules/json-toolkit";
 import AbcSheetGenerator from "@/modules/abc-sheet-generator";
+import EvenCapture from "@/modules/even-capture";
 import ToolNavigation from "@/components/ToolNavigation";
 import { tools } from "@/config/tools";
 
@@ -72,6 +73,10 @@ export const router = createHashRouter([
       {
         path: "/abc-sheet-generator", // 曲谱生成器页面
         element: <AbcSheetGenerator />,
+      },
+      {
+        path: "/even-capture", // 网络抓包工具介绍与下载页
+        element: <EvenCapture />,
       },
     ],
   },
