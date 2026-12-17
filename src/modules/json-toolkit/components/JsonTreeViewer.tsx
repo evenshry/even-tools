@@ -59,6 +59,13 @@ type AntdTreeNode = {
   children?: AntdTreeNode[];
 };
 
+// 模块级缓存：跨组件重挂载保留滚动与展开状态
+// 场景：切换浏览器 Tab 回来 / 热更新后，虚拟列表 scrollTop 归零、展开状态重置
+const cachedViewState: { scrollTop: number; expandedKeys: string[] | null } = {
+  scrollTop: 0,
+  expandedKeys: null,
+};
+
 interface DisplayOptions {
   showType: boolean;
   showIndex: boolean;
@@ -440,7 +447,7 @@ const JsonTreeViewer = ({ data, onPathClick, pathErrors = {}, errorNodes, nodeOf
   const [showIndex, setShowIndex] = useState(true);
   const [showPath, setShowPath] = useState(false);
   const [showCount, setShowCount] = useState(true);
-  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
+  const [expandedKeys, setExpandedKeys] = useState<string[]>(cachedViewState.expandedKeys ?? []);
   const [treeHeight, setTreeHeight] = useState(() => window.innerHeight - 240);
   const [matchIndex, setMatchIndex] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -450,12 +457,39 @@ const JsonTreeViewer = ({ data, onPathClick, pathErrors = {}, errorNodes, nodeOf
     ancestors: string[];
   } | null>(null);
   const treeRef = useRef<any>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // 响应窗口 resize
   useLayoutEffect(() => {
     const onResize = () => setTreeHeight(window.innerHeight - 240);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // 监听虚拟列表滚动，持续缓存 scrollTop；挂载与页面重新可见时恢复位置
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const holder = container.querySelector(".ant-tree-list-holder") as HTMLElement | null;
+    if (!holder) return;
+
+    const onScroll = () => {
+      cachedViewState.scrollTop = holder.scrollTop;
+    };
+    const restore = () => {
+      holder.scrollTop = cachedViewState.scrollTop;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") restore();
+    };
+
+    holder.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    restore();
+    return () => {
+      holder.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const handleCopyPath = (e: React.MouseEvent, path: string) => {
@@ -502,7 +536,7 @@ const JsonTreeViewer = ({ data, onPathClick, pathErrors = {}, errorNodes, nodeOf
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root, search, showType, showIndex, showPath, showCount, currentMatchKey, pathErrors, mode]);
 
-  // 首次载入时全展开；后续编辑仅保留仍然存在的节点，避免用户收起的节点被反复展开
+  // 首次载入时全展开（有缓存则恢复缓存的展开状态）；后续编辑仅保留仍然存在的节点，避免用户收起的节点被反复展开
   const allKeys = useMemo(() => (root ? collectAllKeys(root) : []), [root]);
   const hasInitializedExpansion = useRef(false);
   useEffect(() => {
@@ -512,13 +546,26 @@ const JsonTreeViewer = ({ data, onPathClick, pathErrors = {}, errorNodes, nodeOf
       return;
     }
     if (!hasInitializedExpansion.current) {
-      setExpandedKeys(allKeys);
       hasInitializedExpansion.current = true;
+      if (cachedViewState.expandedKeys !== null) {
+        // 恢复缓存的展开状态（过滤已不存在的节点；空缓存表示用户主动全收起）
+        const available = new Set(allKeys);
+        setExpandedKeys(cachedViewState.expandedKeys.filter((key) => available.has(key)));
+      } else {
+        setExpandedKeys(allKeys);
+      }
       return;
     }
     const available = new Set(allKeys);
     setExpandedKeys((prev) => prev.filter((key) => available.has(key)));
   }, [root, allKeys]);
+
+  // 展开状态变化时写入缓存
+  useEffect(() => {
+    if (hasInitializedExpansion.current) {
+      cachedViewState.expandedKeys = expandedKeys;
+    }
+  }, [expandedKeys]);
 
   // 触发定位：先收集需要展开的祖先，再请求滚动
   useEffect(() => {
@@ -649,7 +696,7 @@ const JsonTreeViewer = ({ data, onPathClick, pathErrors = {}, errorNodes, nodeOf
   }
 
   return (
-    <div className="json-tree-viewer">
+    <div className="json-tree-viewer" ref={containerRef}>
       <div className="json-tree-viewer__search-row">
         <Input
           allowClear
