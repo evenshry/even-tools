@@ -466,29 +466,48 @@ const JsonTreeViewer = ({ data, onPathClick, pathErrors = {}, errorNodes, nodeOf
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // 监听虚拟列表滚动，持续缓存 scrollTop；挂载与页面重新可见时恢复位置
+  // 高度变化后虚拟列表会重算布局，下一帧恢复滚动位置
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const holder = containerRef.current?.querySelector(".ant-tree-list-holder") as HTMLElement | null;
+      if (holder) holder.scrollTop = cachedViewState.scrollTop;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [treeHeight]);
+
+  // 滚动位置恢复：事件委托（capture 阶段）监听容器内所有滚动，
+  // 即使虚拟列表 DOM 被重建也能持续缓存；挂载、页面重新可见、窗口聚焦、高度变化时恢复
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const holder = container.querySelector(".ant-tree-list-holder") as HTMLElement | null;
-    if (!holder) return;
 
+    const getHolder = () => container.querySelector(".ant-tree-list-holder") as HTMLElement | null;
     const onScroll = () => {
-      cachedViewState.scrollTop = holder.scrollTop;
+      const holder = getHolder();
+      if (holder) cachedViewState.scrollTop = holder.scrollTop;
     };
     const restore = () => {
-      holder.scrollTop = cachedViewState.scrollTop;
+      const holder = getHolder();
+      if (holder) holder.scrollTop = cachedViewState.scrollTop;
+    };
+    // 延迟二次恢复：兜底虚拟列表在恢复可见后异步重算导致的复位
+    const restoreLater = () => {
+      restore();
+      setTimeout(restore, 120);
     };
     const onVisibility = () => {
-      if (document.visibilityState === "visible") restore();
+      if (document.visibilityState === "visible") restoreLater();
     };
+    const onFocus = () => restoreLater();
 
-    holder.addEventListener("scroll", onScroll, { passive: true });
+    container.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
     restore();
     return () => {
-      holder.removeEventListener("scroll", onScroll);
+      container.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 
