@@ -11,12 +11,12 @@ export const samples: JsonToolkitTypes.Sample[] = [
   {
     id: "products",
     name: "商品列表",
-    description: "商品数组，常用于演示 CSV 转换",
+    description: "商品数组，常用于演示 CSV 转换与可选字段推断",
     content: `[
   {"id":1,"name":"iPhone 15 Pro","price":7999,"stock":42,"tags":["手机","苹果"],"onSale":true},
   {"id":2,"name":"MacBook Air M3","price":9499,"stock":15,"tags":["笔记本","苹果"],"onSale":true},
   {"id":3,"name":"小米 14","price":3999,"stock":88,"tags":["手机","安卓"],"onSale":false},
-  {"id":4,"name":"Sony WH-1000XM5","price":2399,"stock":0,"tags":["耳机","降噪"],"onSale":false}
+  {"id":4,"name":"Sony WH-1000XM5","price":2399,"stock":0,"tags":["耳机","降噪"],"warranty":"2 年"}
 ]`,
   },
   {

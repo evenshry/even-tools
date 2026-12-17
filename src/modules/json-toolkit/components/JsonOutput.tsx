@@ -10,7 +10,7 @@ interface JsonOutputProps {
   content: string;
   error?: string;
   emptyText?: string;
-  language?: "json" | "yaml" | "csv" | "xml" | "text";
+  language?: "json" | "yaml" | "csv" | "xml" | "typescript" | "text";
 }
 
 const JsonOutput = ({ title, content, error, emptyText = "暂无输出", language = "text" }: JsonOutputProps) => {
