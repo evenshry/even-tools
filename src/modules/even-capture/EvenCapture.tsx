@@ -23,7 +23,8 @@ const { Title, Paragraph, Text } = Typography;
 // 发布信息（对应 even-capture 仓库 GitHub Releases 的产物文件名）
 const VERSION = "0.1.0";
 const RELEASE_BASE = "https://github.com/evenshry/even-capture/releases/latest/download";
-const FILE_NAME_SPACE = encodeURIComponent("Even Capture");
+const FILE_NAME_SPACE = encodeURIComponent("Even.Capture");
+// https://github.com/evenshry/even-capture/releases/download/v0.1.0/Even.Capture-0.1.0-arm64.dmg
 const DOWNLOADS = [
   {
     platform: "macOS",
