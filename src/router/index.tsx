@@ -11,6 +11,7 @@ import BarcodeGenerator from "@/modules/barcode-generator";
 import JsonToolkit from "@/modules/json-toolkit";
 import AbcSheetGenerator from "@/modules/abc-sheet-generator";
 import EvenCapture from "@/modules/even-capture";
+import EvenDrop from "@/modules/even-drop";
 import ToolNavigation from "@/components/ToolNavigation";
 import { tools } from "@/config/tools";
 
@@ -77,6 +78,10 @@ export const router = createHashRouter([
       {
         path: "/even-capture", // 网络抓包工具介绍与下载页
         element: <EvenCapture />,
+      },
+      {
+        path: "/even-drop", // 手机电脑互传介绍与下载页
+        element: <EvenDrop />,
       },
     ],
   },

@@ -57,6 +57,15 @@ export const tools: Tool[] = [
     keywords: "capture 抓包 charles http https 代理 断点 弱网 websocket 下载",
   },
   {
+    id: "even-drop",
+    name: "手机电脑互传",
+    description: "Even Drop 局域网互传工具：手机扫码打开传输页，文件、照片、文本双向直达，免装 App、不过公网、断点续传，支持 macOS 与 Windows 下载",
+    icon: "📲",
+    category: "生活工具",
+    path: "/even-drop",
+    keywords: "drop 互传 传输 手机 电脑 文件 airdrop 局域网 扫码 wifi 下载",
+  },
+  {
     id: "abc-sheet-generator",
     name: "曲谱生成器",
     description: "用 ABC 记谱法编写旋律，实时生成 Canvas 五线谱，支持调号、拍号、和弦、连音线、反复记号、播放试听与 PNG 导出",
