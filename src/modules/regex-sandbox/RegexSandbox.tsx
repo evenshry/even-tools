@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Layout, Tabs } from "antd";
 import { EyeOutlined, BookOutlined, BulbOutlined } from "@ant-design/icons";
-import ModuleHeader from "@/components/ModuleHeader";
+
 import RegexEditor from "@/modules/regex-sandbox/components/RegexEditor";
 import RegexTester from "@/modules/regex-sandbox/components/RegexTester";
 import RegexLibrary from "@/modules/regex-sandbox/components/RegexLibrary";
@@ -78,8 +78,6 @@ const RegexSandboxModule = () => {
 
   return (
     <Layout className="regex-sandbox">
-      <ModuleHeader title="正则表达式沙盒" />
-
       <Content className="regex-sandbox__content">
         <Layout className="regex-sandbox__three-column">
           <Sider width={400} className="regex-sandbox__left-panel">

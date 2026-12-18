@@ -5,7 +5,8 @@ export interface Tool {
   description: string; // 工具功能描述
   icon: string; // 工具图标（emoji或图标组件）
   category: string; // 工具分类
-  path: string; // 路由路径
+  path: string; // 路由路径（网站构建下使用）
+  desktopPath?: string; // 桌面构建下的功能页路径（仅桌面工具需要）
   keywords?: string; // 搜索关键词（中英文，空格分隔）
 }
 
@@ -54,6 +55,7 @@ export const tools: Tool[] = [
     icon: "📡",
     category: "开发工具",
     path: "/even-capture",
+    desktopPath: "/app/capture",
     keywords: "capture 抓包 charles http https 代理 断点 弱网 websocket 下载",
   },
   {
@@ -63,6 +65,7 @@ export const tools: Tool[] = [
     icon: "📲",
     category: "生活工具",
     path: "/even-drop",
+    desktopPath: "/app/drop",
     keywords: "drop 互传 传输 手机 电脑 文件 airdrop 局域网 扫码 wifi 下载",
   },
   {

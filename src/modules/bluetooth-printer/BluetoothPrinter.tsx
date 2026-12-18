@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { Layout, Card } from 'antd';
-import ModuleHeader from '@/components/ModuleHeader';
+
 import { usePrinterStore } from './store/usePrinterStore';
 
 // 共享组件
@@ -70,11 +70,8 @@ const BluetoothPrinter: React.FC = () => {
 
   return (
     <Layout className="bluetooth-printer">
-      <ModuleHeader
-        title="蓝牙打印机"
-        center={<ModeSwitcher />}
-      />
       <Content className="bluetooth-printer__content">
+        <ModeSwitcher />
         <div className="bluetooth-printer__layout">
           {/* 左侧 - 共享面板 */}
           <aside className="bluetooth-printer__sidebar">

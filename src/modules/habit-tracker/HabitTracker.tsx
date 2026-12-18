@@ -12,7 +12,7 @@ import DataManager from "@/modules/habit-tracker/components/DataManager";
 import TimeHabitManager from "@/modules/habit-tracker/components/TimeHabitManager";
 import TimeHabitTimeline from "@/modules/habit-tracker/components/TimeHabitTimeline";
 import TimeHabitCharts from "@/modules/habit-tracker/components/TimeHabitCharts";
-import ModuleHeader from "@/components/ModuleHeader";
+
 import { dbManager } from "@/modules/habit-tracker/utils/indexedDB";
 import { calculateCompletionRate, formatDate } from "@/modules/habit-tracker/utils/dateUtils";
 import "@/modules/habit-tracker/HabitTracker.scss";
@@ -274,8 +274,6 @@ const HabitTracker: React.FC = () => {
 
   return (
     <Layout className="habit-tracker">
-      <ModuleHeader title="习惯追踪器" />
-
       <Layout>
         <Sider width={320} className="habit-tracker__sider">
           <Tabs

@@ -1,7 +1,7 @@
 import React from "react";
 import { Layout, Button, Tooltip, Modal, message, Dropdown } from "antd";
 import { EyeOutlined, ExportOutlined, ImportOutlined, ReloadOutlined } from "@ant-design/icons";
-import ModuleHeader from "@/components/ModuleHeader";
+
 import ComponentPanel from "./components/ComponentPanel";
 import CanvasArea from "./components/CanvasArea";
 import PropertyPanel from "./components/PropertyPanel";
@@ -177,9 +177,6 @@ const FloorPlanGenerator: React.FC = () => {
 
   return (
     <Layout className="floor-plan-generator">
-      <ModuleHeader
-        title="房屋平面设计图生成器"
-      />
       <Content style={{ padding: "16px", height: "calc(100vh - 120px)" }}>
         {previewMode ? renderPreviewMode() : renderEditMode()}
       </Content>

@@ -8,6 +8,8 @@ import {
 } from "@ant-design/icons";
 import ToolIcon from "@/components/ToolIcon";
 import { useThemeStore } from "@/store/useThemeStore";
+import brandLogo from "@/assets/icon.svg";
+import heroVisual from "@/assets/hero-visual.jpg";
 import "./ToolNavigation.scss";
 
 // 工具元数据接口
@@ -18,6 +20,7 @@ interface Tool {
   icon: string;
   category: string;
   path: string;
+  desktopPath?: string;
   keywords?: string;
 }
 
@@ -118,7 +121,7 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
         <div className="et-container et-header__bar">
           <Link to="/" className="et-header__brand">
             <img
-              src={`${import.meta.env.BASE_URL}icon.svg`}
+              src={brandLogo}
               alt="etools"
               className="et-header__logo"
             />
@@ -170,7 +173,7 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
           </div>
           <div className="et-hero__image">
             <img
-              src={`${import.meta.env.BASE_URL}hero-visual.jpg`}
+              src={heroVisual}
               alt="工具集主视觉"
               className="et-hero__image-img"
             />

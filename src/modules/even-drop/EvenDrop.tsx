@@ -15,7 +15,7 @@ import {
   FolderOpenOutlined,
   MoonOutlined,
 } from "@ant-design/icons";
-import ModuleHeader from "@/components/ModuleHeader";
+
 import "@/modules/even-drop/EvenDrop.scss";
 
 const { Content } = Layout;
@@ -133,7 +133,6 @@ function Shot({ src, alt, caption, phone }: { src: string; alt: string; caption:
 const EvenDrop = () => {
   return (
     <Layout className="even-drop">
-      <ModuleHeader title="手机电脑互传" />
       <Content className="even-drop__body">
         {/* Hero 区 */}
         <section className="even-drop__hero">

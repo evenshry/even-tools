@@ -4,7 +4,7 @@ import UnitTypeList from "@/modules/unit-converter/components/UnitTypeList";
 import UnitList from "@/modules/unit-converter/components/UnitList";
 import ConversionResultDisplay from "@/modules/unit-converter/components/ConversionResultDisplay";
 import GlobalSearch from "@/modules/unit-converter/components/GlobalSearch";
-import ModuleHeader from "@/components/ModuleHeader";
+
 import { unitData } from "@/modules/unit-converter/data/unitData";
 import "@/modules/unit-converter/UnitConverter.scss";
 
@@ -104,11 +104,7 @@ const UnitConverter = () => {
 
   return (
     <Layout className="unit-converter">
-      <ModuleHeader 
-        title="单位换算大全"
-        center={<GlobalSearch onSearchResultClick={handleGlobalSearchResultClick} />}
-      />
-
+      <GlobalSearch onSearchResultClick={handleGlobalSearchResultClick} />
       <Layout>
         {/* 左侧边栏：单位类型列表 */}
         <Sider width={400} className="unit-converter__sider">

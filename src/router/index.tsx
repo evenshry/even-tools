@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { createHashRouter, Outlet, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { createHashRouter, Navigate, Outlet, useLocation } from "react-router-dom";
 import UnitConverter from "@/modules/unit-converter";
 import HabitTracker from "@/modules/habit-tracker";
 import ColorCalculator from "@/modules/color-calculator";
@@ -15,15 +15,35 @@ import EvenDrop from "@/modules/even-drop";
 import ToolNavigation from "@/components/ToolNavigation";
 import { tools } from "@/config/tools";
 
+// 构建目标：desktop = Electron 桌面应用，web = 静态网站（构建期静态内联）
+const isDesktop = import.meta.env.VITE_TARGET === "desktop";
+
+// 桌面功能页按需加载（网站构建下永不渲染）
+const CaptureApp = lazy(() => import("@/CaptureApp"));
+const DropApp = lazy(() => import("@/DropApp"));
+
+// 桌面功能路由守卫：网站构建下访问自动跳转对应介绍页
+function DesktopGuard({ children }: { children: ReactNode }) {
+  if (!isDesktop) {
+    return <Navigate to="/even-capture" replace />;
+  }
+  return <>{children}</>;
+}
+
 // 根据当前路由动态更新网站标题（格式：etools-工具名称）
 // eslint-disable-next-line react-refresh/only-export-components
 function RouteLayout() {
   const location = useLocation();
+  const { pathname } = location;
   useEffect(() => {
-    const tool = tools.find((t) => t.path === location.pathname);
+    const tool = tools.find((t) => t.path === pathname || t.desktopPath === pathname);
     document.title = tool ? `etools-${tool.name}` : "etools";
-  }, [location.pathname]);
-  return <Outlet />;
+  }, [pathname]);
+  return (
+    <Suspense fallback={null}>
+      <Outlet />
+    </Suspense>
+  );
 }
 
 // 创建应用路由配置
@@ -76,12 +96,32 @@ export const router = createHashRouter([
         element: <AbcSheetGenerator />,
       },
       {
-        path: "/even-capture", // 网络抓包工具介绍与下载页
-        element: <EvenCapture />,
+        // 桌面端：网络抓包完整功能页；网站端访问 /app/* 自动跳介绍页
+        path: "/app/capture",
+        element: (
+          <DesktopGuard>
+            <CaptureApp />
+          </DesktopGuard>
+        ),
       },
       {
-        path: "/even-drop", // 手机电脑互传介绍与下载页
-        element: <EvenDrop />,
+        // 桌面端：手机电脑互传完整功能页
+        path: "/app/drop",
+        element: (
+          <DesktopGuard>
+            <DropApp />
+          </DesktopGuard>
+        ),
+      },
+      {
+        // 网络抓包介绍与下载页（桌面构建下重定向到功能页）
+        path: "/even-capture",
+        element: isDesktop ? <Navigate to="/app/capture" replace /> : <EvenCapture />,
+      },
+      {
+        // 手机电脑互传介绍与下载页（桌面构建下重定向到功能页）
+        path: "/even-drop",
+        element: isDesktop ? <Navigate to="/app/drop" replace /> : <EvenDrop />,
       },
     ],
   },
