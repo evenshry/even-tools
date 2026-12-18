@@ -14,7 +14,7 @@ import {
   QuestionCircleOutlined,
   DownOutlined,
 } from "@ant-design/icons";
-
+import ModuleHeader from "@/components/ModuleHeader";
 import "@/modules/even-capture/EvenCapture.scss";
 
 const { Content } = Layout;
@@ -148,6 +148,7 @@ function Shot({ src, alt, caption }: { src: string; alt: string; caption: string
 const EvenCapture = () => {
   return (
     <Layout className="even-capture">
+      <ModuleHeader title="网络抓包工具" />
       <Content className="even-capture__body">
         {/* Hero 区 */}
         <section className="even-capture__hero">

@@ -9,7 +9,7 @@ import {
   BlockOutlined,
   ApiOutlined,
 } from "@ant-design/icons";
-
+import ModuleHeader from "@/components/ModuleHeader";
 import JsonEditor from "@/modules/json-toolkit/components/JsonEditor";
 import JsonOutput from "@/modules/json-toolkit/components/JsonOutput";
 import JsonTreeViewer from "@/modules/json-toolkit/components/JsonTreeViewer";
@@ -166,30 +166,37 @@ const JsonToolkit = () => {
 
   return (
     <Layout className="json-toolkit">
-      <Tabs
-        activeKey={activeTopTab}
-        onChange={setActiveTopTab}
-        className="json-toolkit__header-tabs"
-        items={[
-          {
-            key: "main",
-            label: (
-              <span>
-                <NodeIndexOutlined />
-                JSON 处理
-              </span>
-            ),
-          },
-          {
-            key: "escape",
-            label: (
-              <span>
-                <BlockOutlined />
-                字符串转义
-              </span>
-            ),
-          },
-        ]}
+      <ModuleHeader
+        title="JSON 工具箱"
+        center={
+          <div className="json-toolkit__header-center">
+            <Tabs
+              activeKey={activeTopTab}
+              onChange={setActiveTopTab}
+              className="json-toolkit__header-tabs"
+              items={[
+                {
+                  key: "main",
+                  label: (
+                    <span>
+                      <NodeIndexOutlined />
+                      JSON 处理
+                    </span>
+                  ),
+                },
+                {
+                  key: "escape",
+                  label: (
+                    <span>
+                      <BlockOutlined />
+                      字符串转义
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        }
       />
 
       <Content className="json-toolkit__content">

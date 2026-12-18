@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Layout, Space, Tabs, message } from "antd";
 import { EyeOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import type { Color } from "antd/es/color-picker";
-
+import ModuleHeader from "@/components/ModuleHeader";
 import GradientGenerator from "@/modules/color-calculator/components/GradientGenerator";
 import ColorSelectionCard from "@/modules/color-calculator/components/ColorSelectionCard";
 import ColorInfoCard from "@/modules/color-calculator/components/ColorInfoCard";
@@ -162,6 +162,8 @@ const ColorCalculator = () => {
 
   return (
     <Layout className="color-calculator">
+      <ModuleHeader title="颜色计算器" />
+
       <Content className="color-calculator__content">
         <div style={{ display: "flex", gap: 24, flexDirection: "row", flexWrap: "wrap" }}>
           <div style={{ flex: "0 0 33.333%", minWidth: 300 }}>

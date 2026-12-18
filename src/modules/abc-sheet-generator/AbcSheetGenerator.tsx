@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App, Layout, Tag } from "antd";
-
+import ModuleHeader from "@/components/ModuleHeader";
 import AbcEditorPanel from "@/modules/abc-sheet-generator/components/AbcEditorPanel";
 import RenderSettingsPanel from "@/modules/abc-sheet-generator/components/RenderSettingsPanel";
 import ScoreCanvas from "@/modules/abc-sheet-generator/components/ScoreCanvas";
@@ -540,6 +540,8 @@ const AbcSheetGenerator = () => {
   return (
     <>
     <Layout className="abc-sheet-generator">
+      <ModuleHeader title="曲谱生成器" />
+
       {/* 顶部错误/警告徽章 */}
       {issueStats.total > 0 && (
         <div className="abc-sheet-generator__issue-badge">

@@ -3,7 +3,7 @@ import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import { Layout, Button, Space, Typography, Card, Modal, message, Tooltip, Tabs, List, Input, Popconfirm, Tag, InputNumber, ColorPicker, Form } from "antd";
 import { SaveOutlined, EyeOutlined, ExportOutlined, ReloadOutlined, UndoOutlined, RedoOutlined, AppstoreOutlined, BlockOutlined, LayoutOutlined, FileTextOutlined, PlusOutlined, QuestionCircleOutlined, SettingOutlined } from "@ant-design/icons";
-
+import ModuleHeader from "@/components/ModuleHeader";
 import ComponentPanel from "./components/ComponentPanel";
 import LayerPanel from "./components/LayerPanel";
 import TemplateGallery from "./components/TemplateGallery";
@@ -334,9 +334,14 @@ const VisualPageBuilder: React.FC = () => {
     </>
   );
 
+  const headerTitle = `可视化页面构建器${
+    previewMode !== PreviewMode.EDIT ? " - 预览模式" : ""
+  }`;
+
   return (
     <DndProvider backend={HTML5Backend}>
       <Layout className="visual-page-builder">
+        <ModuleHeader title={headerTitle} />
         <Content className="builder-body">{previewMode === PreviewMode.EDIT ? renderEditMode() : renderPreviewMode()}</Content>
         <CodeExportModal
           open={exportModalOpen}
