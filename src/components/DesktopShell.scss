@@ -20,19 +20,49 @@
   background: var(--et-bg-card);
   border-right: 1px solid var(--et-border-color);
   user-select: none;
+  transition: width 0.2s ease;
+}
+
+// —— 品牌行（logo + 收起/展开按钮）——
+.desktop-nav__brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 12px 12px 16px;
+}
+
+.desktop-nav__collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--et-ink-3);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--et-bg-subtle);
+    color: var(--et-ink);
+  }
 }
 
 .desktop-nav__brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 16px 12px;
   text-decoration: none;
+  overflow: hidden;
 }
 
 .desktop-nav__logo {
   width: 22px;
   height: 22px;
+  flex-shrink: 0;
 }
 
 .desktop-nav__brand-name {
@@ -40,6 +70,41 @@
   font-weight: 700;
   color: var(--et-ink);
   letter-spacing: 0.5px;
+}
+
+// —— 收起态：图标条 ——
+.desktop-nav--collapsed {
+  width: 60px;
+
+  .desktop-nav__brand-row {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 0 8px;
+  }
+
+  .desktop-nav__brand-name,
+  .desktop-nav__item-name,
+  .desktop-nav__group-title {
+    display: none;
+  }
+
+  .desktop-nav__primary,
+  .desktop-nav__minor,
+  .desktop-nav__footer {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .desktop-nav__item {
+    justify-content: center;
+    padding: 8px 0;
+  }
+
+  .desktop-nav__item--primary {
+    margin: 0 8px;
+    padding: 9px 0;
+    border-radius: 8px;
+  }
 }
 
 // —— 主要工具（抓包 / 互传）——

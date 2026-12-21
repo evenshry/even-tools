@@ -1,11 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MoonOutlined, SunOutlined } from "@ant-design/icons";
+import { MenuFoldOutlined, MenuUnfoldOutlined, MoonOutlined, SunOutlined } from "@ant-design/icons";
 import ToolIcon from "@/components/ToolIcon";
 import brandLogo from "@/assets/icon.svg";
 import { tools, type Tool } from "@/config/tools";
 import { useThemeStore } from "@/store/useThemeStore";
 import "./DesktopShell.scss";
+
+const NAV_COLLAPSED_KEY = "etools-nav-collapsed";
 
 // 次要工具分组（与 ModuleHeader 的分组顺序一致）
 const CATEGORY_GROUPS: [string, string[]][] = [
@@ -16,10 +18,21 @@ const CATEGORY_GROUPS: [string, string[]][] = [
 
 // 桌面端常驻侧栏壳 —— 仅桌面构建渲染
 // 抓包/互传为主要内容（一级大入口），web 工具为次要内容（分组列表）
+// 侧栏可收起为图标条（状态持久化到 localStorage）
 const DesktopShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const mode = useThemeStore((s) => s.mode);
   const toggleTheme = useThemeStore((s) => s.toggle);
+  const [collapsed, setCollapsed] = useState(
+    () => localStorage.getItem(NAV_COLLAPSED_KEY) === "1",
+  );
+
+  const toggleCollapsed = (): void => {
+    setCollapsed((c) => {
+      localStorage.setItem(NAV_COLLAPSED_KEY, c ? "0" : "1");
+      return !c;
+    });
+  };
 
   const primaryTools = tools.filter((t) => t.desktopPath);
   const minorTools = new Map<string, Tool>();
@@ -53,11 +66,25 @@ const DesktopShell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
   return (
     <div className="desktop-shell">
-      <aside className="desktop-nav">
-        <Link to="/" className="desktop-nav__brand" aria-label="etools">
-          <img src={brandLogo} alt="etools" className="desktop-nav__logo" />
-          <span className="desktop-nav__brand-name">etools</span>
-        </Link>
+      <aside
+        className={"desktop-nav" + (collapsed ? " desktop-nav--collapsed" : "")}
+        aria-label="工具导航"
+      >
+        <div className="desktop-nav__brand-row">
+          <Link to="/" className="desktop-nav__brand" aria-label="etools">
+            <img src={brandLogo} alt="etools" className="desktop-nav__logo" />
+            <span className="desktop-nav__brand-name">etools</span>
+          </Link>
+          <button
+            type="button"
+            className="desktop-nav__collapse-btn"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "展开导航" : "收起导航"}
+            title={collapsed ? "展开导航" : "收起导航"}
+          >
+            {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          </button>
+        </div>
 
         <nav className="desktop-nav__primary" aria-label="主要功能">
           {primaryTools.map((t) => renderItem(t, true))}
