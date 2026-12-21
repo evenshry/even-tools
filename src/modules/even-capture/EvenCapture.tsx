@@ -20,23 +20,23 @@ import "@/modules/even-capture/EvenCapture.scss";
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
 
-// 发布信息（对应 even-capture 仓库 GitHub Releases 的产物文件名）
+// 发布信息（对应 even-tools 仓库 GitHub Releases 的桌面端产物文件名）
 const VERSION = "0.1.0";
-const RELEASE_BASE = "https://github.com/evenshry/even-capture/releases/latest/download";
-const FILE_NAME_SPACE = encodeURIComponent("Even.Capture");
-// https://github.com/evenshry/even-capture/releases/download/v0.1.0/Even.Capture-0.1.0-arm64.dmg
+const RELEASE_BASE = "https://github.com/evenshry/even-tools/releases/latest/download";
+// 桌面端已合并为 etools：抓包与互传、网页工具统一在一个应用内
+// https://github.com/evenshry/even-tools/releases/download/v0.1.0/etools-0.1.0-arm64.dmg
 const DOWNLOADS = [
   {
     platform: "macOS",
     icon: <AppleOutlined />,
-    file: `${FILE_NAME_SPACE}-${VERSION}-arm64.dmg`,
+    file: `etools-${VERSION}-arm64.dmg`,
     desc: "Apple Silicon (M1/M2/M3/M4) · .dmg 安装包",
   },
   {
     platform: "Windows",
     icon: <WindowsOutlined />,
-    file: `${FILE_NAME_SPACE}-${VERSION}-arm64-setup.exe`,
-    desc: "Windows on ARM · .exe 安装向导",
+    file: `etools-${VERSION}-x64-setup.exe`,
+    desc: "Windows 10/11 (64 位) · .exe 安装向导",
   },
 ];
 
@@ -178,7 +178,7 @@ const EvenCapture = () => {
                 下载 {d.platform} 版
               </Button>
             ))}
-            <Button size="large" icon={<GithubOutlined />} href="https://github.com/evenshry/even-capture" target="_blank">
+            <Button size="large" icon={<GithubOutlined />} href="https://github.com/evenshry/even-tools" target="_blank">
               GitHub 仓库
             </Button>
           </Space>
@@ -237,7 +237,7 @@ const EvenCapture = () => {
               message="应用未做开发者签名，第一次打开需要手动放行（只需一次）"
               description={
                 <>
-                  <b>macOS：</b>双击 dmg 把 App 拖进「应用程序」后，在启动台<b>右键点击 Even Capture → 打开</b>，
+                  <b>macOS：</b>双击 dmg 把 App 拖进「应用程序」后，在启动台<b>右键点击 etools → 打开</b>，
                   再点「打开」；如果系统提示无法验证，去「系统设置 → 隐私与安全性」拉到底点「仍要打开」。
                   <br />
                   <b>Windows：</b>SmartScreen 弹窗时点「更多信息 → 仍要运行」。
@@ -369,8 +369,8 @@ const EvenCapture = () => {
         <footer className="even-capture__footer">
           <Text type="secondary">
             开源项目 · 基于 Electron ·{" "}
-            <a href="https://github.com/evenshry/even-capture" target="_blank" rel="noreferrer">
-              evenshry/even-capture
+            <a href="https://github.com/evenshry/even-tools" target="_blank" rel="noreferrer">
+              evenshry/even-tools
             </a>
           </Text>
         </footer>

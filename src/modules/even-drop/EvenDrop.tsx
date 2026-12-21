@@ -21,23 +21,23 @@ import "@/modules/even-drop/EvenDrop.scss";
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
 
-// 发布信息（对应 even-drop 仓库 GitHub Releases 的产物文件名）
+// 发布信息（对应 even-tools 仓库 GitHub Releases 的桌面端产物文件名）
 const VERSION = "0.1.0";
-const RELEASE_BASE = "https://github.com/evenshry/even-drop/releases/latest/download";
-const FILE_NAME = "Even.Drop";
-const REPO = "https://github.com/evenshry/even-drop";
+const RELEASE_BASE = "https://github.com/evenshry/even-tools/releases/latest/download";
+// 桌面端已合并为 etools：互传与抓包、网页工具统一在一个应用内
+const REPO = "https://github.com/evenshry/even-tools";
 const DOWNLOADS = [
   {
     platform: "macOS",
     icon: <AppleOutlined />,
-    file: `${FILE_NAME}-${VERSION}-arm64.dmg`,
+    file: `etools-${VERSION}-arm64.dmg`,
     desc: "Apple Silicon (M1/M2/M3/M4) · .dmg 安装包",
   },
   {
     platform: "Windows",
     icon: <WindowsOutlined />,
-    file: `${FILE_NAME}-${VERSION}-x64-setup.exe`,
-    desc: "Windows 64 位 (Intel/AMD) · .exe 安装向导",
+    file: `etools-${VERSION}-x64-setup.exe`,
+    desc: "Windows 10/11 (64 位) · .exe 安装向导",
   },
 ];
 
@@ -225,7 +225,7 @@ const EvenDrop = () => {
               message="应用未做开发者签名，第一次打开需要手动放行（只需一次）"
               description={
                 <>
-                  <b>macOS：</b>双击 dmg 把 App 拖进「应用程序」后，在启动台<b>右键点击 Even Drop → 打开</b>，
+                  <b>macOS：</b>双击 dmg 把 App 拖进「应用程序」后，在启动台<b>右键点击 etools → 打开</b>，
                   再点「打开」；如果系统提示无法验证，去「系统设置 → 隐私与安全性」拉到底点「仍要打开」。
                   <br />
                   <b>Windows：</b>SmartScreen 弹窗时点「更多信息 → 仍要运行」。
@@ -257,7 +257,7 @@ const EvenDrop = () => {
               type="info"
               showIcon
               message="扫不出来或打不开？"
-              description="多半是路由器开了「AP 隔离 / 访客网络」，把设备之间隔开了——到路由器后台关掉即可；也可能是防火墙拦了 Even Drop，放行后重试。"
+              description="多半是路由器开了「AP 隔离 / 访客网络」，把设备之间隔开了——到路由器后台关掉即可；也可能是防火墙拦了 etools，放行后重试。"
             />
           </Card>
 
@@ -308,7 +308,7 @@ const EvenDrop = () => {
               showIcon
               icon={<QuestionCircleOutlined />}
               message="手机打不开页面？"
-              description="按顺序检查：① 手机和电脑是否连了同一个 Wi-Fi；② 路由器是否开了 AP 隔离/访客网络（关掉）；③ 电脑防火墙是否放行 Even Drop；④ 都没问题就重新扫码——配对码每次启动会更新。"
+              description="按顺序检查：① 手机和电脑是否连了同一个 Wi-Fi；② 路由器是否开了 AP 隔离/访客网络（关掉）；③ 电脑防火墙是否放行 etools；④ 都没问题就重新扫码——配对码每次启动会更新。"
             />
             <Alert
               type="info"
