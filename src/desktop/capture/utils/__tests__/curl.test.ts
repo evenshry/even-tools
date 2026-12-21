@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCurl } from "@/utils/curl";
+import { buildCurl } from "@/desktop/capture/utils/curl";
 import type { CaptureSession } from "@shared/capture";
 
 function make(overrides: Partial<CaptureSession> = {}): CaptureSession {

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { CaptureSession } from "@shared/capture";
-import { useCaptureStore } from "@/store/useCaptureStore";
-import { filterSessions } from "@/utils/filters";
+import { useCaptureStore } from "@/desktop/capture/store/useCaptureStore";
+import { filterSessions } from "@/desktop/capture/utils/filters";
 
 /** 会话列表与键盘导航共用的过滤选择器 */
 export function useFilteredSessions(): CaptureSession[] {

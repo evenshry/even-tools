@@ -19,9 +19,9 @@ import { tools } from "@/config/tools";
 const isDesktop = import.meta.env.VITE_TARGET === "desktop";
 
 // 桌面功能页按需加载（网站构建下永不渲染）
-const CaptureApp = lazy(() => import("@/CaptureApp"));
-const DropApp = lazy(() => import("@/DropApp"));
-const DesktopShell = lazy(() => import("@/components/DesktopShell"));
+const CaptureApp = lazy(() => import("@/desktop/capture/CaptureApp"));
+const DropApp = lazy(() => import("@/desktop/drop/DropApp"));
+const DesktopShell = lazy(() => import("@/desktop/shell/DesktopShell"));
 
 // 桌面功能路由守卫：网站构建下访问自动跳转对应介绍页
 function DesktopGuard({ children }: { children: ReactNode }) {

@@ -9,8 +9,8 @@ import type {
 } from "@shared/capture";
 import { MAX_SESSIONS } from "@shared/capture";
 import { create } from "zustand";
-import { isFailedSession } from "@/utils/filters";
-import { base64ByteSize } from "@/utils/format";
+import { isFailedSession } from "@/desktop/capture/utils/filters";
+import { base64ByteSize } from "@/desktop/capture/utils/format";
 
 export type StatusFilter = "all" | "success" | "error" | "pending";
 

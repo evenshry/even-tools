@@ -10,10 +10,10 @@ import {
   SettingOutlined,
 } from "@ant-design/icons";
 import ThemeToggle from "@/components/ThemeToggle";
-import SettingsDrawer from "@/views/SettingsDrawer";
-import { useCaptureStore } from "@/store/useCaptureStore";
-import { buildHar, parseHar } from "@/utils/har";
-import { formatBytes } from "@/utils/format";
+import SettingsDrawer from "@/desktop/capture/views/SettingsDrawer";
+import { useCaptureStore } from "@/desktop/capture/store/useCaptureStore";
+import { buildHar, parseHar } from "@/desktop/capture/utils/har";
+import { formatBytes } from "@/desktop/capture/utils/format";
 import "./AppHeader.scss";
 
 // 头部：品牌 + 代理状态 + 系统代理开关 + 引导/导出/导入/历史/设置/清空 + 主题

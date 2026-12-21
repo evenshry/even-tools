@@ -5,7 +5,7 @@
 // ============================================================
 import type { CaptureSession } from "@shared/capture";
 import { hostMatchesAny } from "@shared/hostMatch";
-import type { StatusFilter } from "@/store/useCaptureStore";
+import type { StatusFilter } from "@/desktop/capture/store/useCaptureStore";
 import { base64ToText } from "./format";
 
 export function statusClassOf(s: CaptureSession): "pending" | "success" | "redirect" | "clientError" | "serverError" | "error" {

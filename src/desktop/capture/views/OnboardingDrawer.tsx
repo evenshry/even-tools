@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, App as AntApp, Button, Drawer, Segmented, Spin } from "antd";
 import { QrcodeOutlined } from "@ant-design/icons";
 import QRCode from "qrcode";
-import { useCaptureStore } from "@/store/useCaptureStore";
+import { useCaptureStore } from "@/desktop/capture/store/useCaptureStore";
 import "./OnboardingDrawer.scss";
 
 // 证书引导抽屉 —— 抓包工具 80% 的体验在这一步

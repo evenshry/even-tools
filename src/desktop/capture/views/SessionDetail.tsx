@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { Alert, App as AntApp, Button, Dropdown, Input, Segmented, Space, Tabs, Tooltip } from "antd";
 import { CopyOutlined, DownloadOutlined, RedoOutlined, SearchOutlined } from "@ant-design/icons";
 import type { CaptureSession, WsFrame } from "@shared/capture";
-import JsonTree from "@/components/JsonTree";
-import { buildCurl } from "@/utils/curl";
+import JsonTree from "@/desktop/capture/components/JsonTree";
+import { buildCurl } from "@/desktop/capture/utils/curl";
 import {
   base64ToText,
   base64ByteSize,
@@ -14,8 +14,8 @@ import {
   formatDuration,
   formatTime,
   methodClassOf,
-} from "@/utils/format";
-import { statusClassOf } from "@/utils/filters";
+} from "@/desktop/capture/utils/format";
+import { statusClassOf } from "@/desktop/capture/utils/filters";
 import "./SessionDetail.scss";
 
 // 会话详情面板：请求/响应（JSON 树/查找/hex）/WS 消息/原始报文

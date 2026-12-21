@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Input, Modal, Space, Tag } from "antd";
 import type { BreakpointHold } from "@shared/capture";
-import { base64ToText, textToBase64 } from "@/utils/format";
+import { base64ToText, textToBase64 } from "@/desktop/capture/utils/format";
 import "./SettingsDrawer.scss";
 
 // 断点裁决：挂起的请求/响应在此查看、改包后放行或中止

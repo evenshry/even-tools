@@ -9,7 +9,7 @@ import {
   formatTime,
   isImageMime,
   isTextMime,
-} from "@/utils/format";
+} from "@/desktop/capture/utils/format";
 
 describe("formatBytes", () => {
   it("B / KB / MB 三级", () => {

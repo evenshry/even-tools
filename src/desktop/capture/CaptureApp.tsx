@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "antd";
-import AppHeader from "@/components/AppHeader";
-import SessionList from "@/views/SessionList";
-import SessionDetail from "@/views/SessionDetail";
-import OnboardingDrawer from "@/views/OnboardingDrawer";
-import BreakpointModal from "@/views/BreakpointModal";
+import AppHeader from "@/desktop/capture/components/AppHeader";
+import SessionList from "@/desktop/capture/views/SessionList";
+import SessionDetail from "@/desktop/capture/views/SessionDetail";
+import OnboardingDrawer from "@/desktop/capture/views/OnboardingDrawer";
+import BreakpointModal from "@/desktop/capture/views/BreakpointModal";
 import type { BreakpointHold } from "@shared/capture";
-import { useCaptureStore } from "@/store/useCaptureStore";
-import { useFilteredSessions } from "@/hooks/useFilteredSessions";
+import { useCaptureStore } from "@/desktop/capture/store/useCaptureStore";
+import { useFilteredSessions } from "@/desktop/capture/hooks/useFilteredSessions";
 import "./CaptureApp.scss";
 
 const SPLIT_KEY = "ecap.split.v1";

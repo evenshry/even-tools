@@ -14,11 +14,11 @@ import {
   VerticalAlignBottomOutlined,
 } from "@ant-design/icons";
 import type { CaptureSession } from "@shared/capture";
-import { useCaptureStore, type StatusFilter } from "@/store/useCaptureStore";
-import { useFilteredSessions } from "@/hooks/useFilteredSessions";
-import { statusClassOf } from "@/utils/filters";
-import { buildCurl } from "@/utils/curl";
-import { contentTypeOf, formatBytes, formatDuration, formatTime, methodClassOf, base64ByteSize } from "@/utils/format";
+import { useCaptureStore, type StatusFilter } from "@/desktop/capture/store/useCaptureStore";
+import { useFilteredSessions } from "@/desktop/capture/hooks/useFilteredSessions";
+import { statusClassOf } from "@/desktop/capture/utils/filters";
+import { buildCurl } from "@/desktop/capture/utils/curl";
+import { contentTypeOf, formatBytes, formatDuration, formatTime, methodClassOf, base64ByteSize } from "@/desktop/capture/utils/format";
 import "./SessionList.scss";
 
 const STATUS_LABEL: Record<ReturnType<typeof statusClassOf>, string> = {

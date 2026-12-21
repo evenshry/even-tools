@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert, Button, Drawer, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tag } from "antd";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import type { RewriteRule } from "@shared/capture";
-import { useCaptureStore } from "@/store/useCaptureStore";
+import { useCaptureStore } from "@/desktop/capture/store/useCaptureStore";
 import "./SettingsDrawer.scss";
 
 // 调试设置抽屉：抓包范围 / 限速模拟 / 上游代理链 / 断点 / 重写规则

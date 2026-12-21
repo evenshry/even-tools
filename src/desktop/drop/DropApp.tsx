@@ -34,7 +34,7 @@ import type {
   TextMessage,
   TransferItem,
 } from "@shared/types";
-import { formatSize, formatSpeed, formatTime } from "@/utils/dropFormat";
+import { formatSize, formatSpeed, formatTime } from "@/desktop/drop/utils/dropFormat";
 import { useThemeStore } from "@/store/useThemeStore";
 import "./DropApp.scss";
 

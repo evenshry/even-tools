@@ -5,7 +5,7 @@ import {
   isStaticResource,
   parseQuery,
   statusClassOf,
-} from "@/utils/filters";
+} from "@/desktop/capture/utils/filters";
 import { hostMatches, hostMatchesAny } from "@shared/hostMatch";
 import type { CaptureSession } from "@shared/capture";
 

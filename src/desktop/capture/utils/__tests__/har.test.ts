@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHar, parseHar } from "@/utils/har";
+import { buildHar, parseHar } from "@/desktop/capture/utils/har";
 import type { CaptureSession } from "@shared/capture";
 
 function makeSession(overrides: Partial<CaptureSession> = {}): CaptureSession {
