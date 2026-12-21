@@ -11,8 +11,9 @@ const MAX_ITEMS = 50;
 const DEBOUNCE_MS = 200;
 // 导出倍率：最终像素 = 尺寸 × 倍率
 const EXPORT_SCALES = [1, 2, 3];
-// 预览图最大显示边长（CSS px），避免高倍率导出把布局撑爆
-const PREVIEW_MAX = 200;
+// 预览图最大显示边长（CSS px）。需覆盖全部尺寸预设（最大 500），
+// 否则中/大/特大三档预览被钳成同一大小，看起来像按钮失灵
+const PREVIEW_MAX = 500;
 // 拼版图单元格边长
 const SHEET_CELL = 200;
 
@@ -490,20 +491,6 @@ const QrCodeGeneratorPanel = () => {
 
             {contrastWarning && <Alert type="warning" showIcon message={contrastWarning} />}
 
-            <div>
-              <label style={{ display: "block", marginBottom: 8, fontWeight: 500 }}>尺寸预设</label>
-              <div className="size-presets">
-                {SIZE_PRESETS.map((preset) => (
-                  <Button
-                    key={preset.name}
-                    onClick={() => setSize(preset.size)}
-                    type={size === preset.size ? "primary" : "default"}
-                  >
-                    {preset.name} ({preset.size}×{preset.size})
-                  </Button>
-                ))}
-              </div>
-            </div>
           </Space>
         </Card>
       </div>
@@ -525,6 +512,20 @@ const QrCodeGeneratorPanel = () => {
             )
           }
         >
+          <div style={{ marginBottom: 16 }}>
+            <span style={{ marginRight: 12, fontWeight: 500 }}>预览尺寸</span>
+            <div className="size-presets" style={{ display: "inline-flex", marginTop: 0 }}>
+              {SIZE_PRESETS.map((preset) => (
+                <Button
+                  key={preset.name}
+                  onClick={() => setSize(preset.size)}
+                  type={size === preset.size ? "primary" : "default"}
+                >
+                  {preset.name} ({preset.size}×{preset.size})
+                </Button>
+              ))}
+            </div>
+          </div>
           <Spin spinning={loading}>
             {items.length === 0 ? (
               <Empty description="请输入内容生成二维码" />
@@ -546,6 +547,8 @@ const QrCodeGeneratorPanel = () => {
                         style={{
                           width: previewSize,
                           height: previewSize,
+                          // 解除 SCSS 的 max-width:100%，否则内联 width 会被容器压住，尺寸预设看起来无效
+                          maxWidth: "none",
                           // 缩小时用平滑插值，放大时保持像素锐利，避免模块被抽稀或糊掉
                           imageRendering: item.pixelSize > previewSize ? "auto" : "crisp-edges",
                         }}
