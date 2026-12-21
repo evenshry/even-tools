@@ -167,6 +167,40 @@
   animation-delay: 0.56s;
 }
 
+// —— 首页统计条 ——
+.et-hero__stats {
+  display: flex;
+  align-items: center;
+  gap: var(--et-sp-5);
+  margin-bottom: var(--et-sp-6);
+  animation: et-fade-up 0.7s var(--et-transition-slow) 0.6s backwards;
+}
+
+.et-hero__stat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--et-sp-2);
+}
+
+.et-hero__stat-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--et-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.et-hero__stat-label {
+  font-size: var(--et-fs-sm);
+  color: var(--et-muted-foreground);
+}
+
+.et-hero__stat-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--et-border);
+}
+
 // —— Search ——
 .et-search {
   display: flex;

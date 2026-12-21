@@ -50,6 +50,10 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
+  // 首页统计：从工具配置动态计算
+  const toolCount = tools.length;
+  const categoryCount = new Set(tools.map((t) => t.category)).size;
+
   const mode = useThemeStore((s) => s.mode);
   const toggleTheme = useThemeStore((s) => s.toggle);
 
@@ -158,6 +162,22 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
           <p className="et-hero__tagline et-hero__word">
             覆盖开发、设计、生活场景的纯前端工具集
           </p>
+          <div className="et-hero__stats">
+            <span className="et-hero__stat">
+              <span className="et-hero__stat-num">{toolCount}</span>
+              <span className="et-hero__stat-label">已收录工具</span>
+            </span>
+            <span className="et-hero__stat-divider" aria-hidden />
+            <span className="et-hero__stat">
+              <span className="et-hero__stat-num">{categoryCount}</span>
+              <span className="et-hero__stat-label">覆盖分类</span>
+            </span>
+            <span className="et-hero__stat-divider" aria-hidden />
+            <span className="et-hero__stat">
+              <span className="et-hero__stat-num">100%</span>
+              <span className="et-hero__stat-label">免费开源</span>
+            </span>
+          </div>
           <div className="et-search">
             <SearchOutlined className="et-search__icon" />
             <input
