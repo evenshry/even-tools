@@ -15,7 +15,7 @@
     "start:app": "electron .",
     "dist:app": "yarn build:app && electron-builder --publish never",
     "dist:app:mac": "yarn build:app && electron-builder --mac --publish never",
-    "dist:app:win": "yarn build:app && electron-builder --win --publish never",
+    "dist:app:win": "yarn build:app && electron-builder --win --x64 --publish never",
     "test": "vitest run",
     "typecheck": "tsc -b",
     "lint": "eslint .",
