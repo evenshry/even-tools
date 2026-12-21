@@ -21,6 +21,7 @@ const isDesktop = import.meta.env.VITE_TARGET === "desktop";
 // 桌面功能页按需加载（网站构建下永不渲染）
 const CaptureApp = lazy(() => import("@/CaptureApp"));
 const DropApp = lazy(() => import("@/DropApp"));
+const DesktopShell = lazy(() => import("@/components/DesktopShell"));
 
 // 桌面功能路由守卫：网站构建下访问自动跳转对应介绍页
 function DesktopGuard({ children }: { children: ReactNode }) {
@@ -41,7 +42,7 @@ function RouteLayout() {
   }, [pathname]);
   return (
     <Suspense fallback={null}>
-      <Outlet />
+      {isDesktop ? <DesktopShell><Outlet /></DesktopShell> : <Outlet />}
     </Suspense>
   );
 }
@@ -52,8 +53,9 @@ export const router = createHashRouter([
     element: <RouteLayout />,
     children: [
       {
-        path: "/", // 首页：工具导航页面
-        element: <ToolNavigation tools={tools} />,
+        // 首页：网站为工具导航网格；桌面默认直达抓包工具（侧栏可切）
+        path: "/",
+        element: isDesktop ? <Navigate to="/app/capture" replace /> : <ToolNavigation tools={tools} />,
       },
       {
         path: "/unit-converter", // 单位换算工具页面

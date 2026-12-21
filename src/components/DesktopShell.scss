@@ -1,0 +1,166 @@
+// ============================================================
+// 桌面端常驻侧栏 —— 仅桌面构建使用（VITE_TARGET=desktop）
+// 沿用 etools「墨骨朱魂」主题变量
+// ============================================================
+
+.desktop-shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--et-bg-page);
+  color: var(--et-ink);
+}
+
+// —— 侧栏 ——
+.desktop-nav {
+  flex-shrink: 0;
+  width: 208px;
+  display: flex;
+  flex-direction: column;
+  background: var(--et-bg-card);
+  border-right: 1px solid var(--et-border-color);
+  user-select: none;
+}
+
+.desktop-nav__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 12px;
+  text-decoration: none;
+}
+
+.desktop-nav__logo {
+  width: 22px;
+  height: 22px;
+}
+
+.desktop-nav__brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--et-ink);
+  letter-spacing: 0.5px;
+}
+
+// —— 主要工具（抓包 / 互传）——
+.desktop-nav__primary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 10px 10px;
+}
+
+.desktop-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--et-radius-md, 8px);
+  text-decoration: none;
+  color: var(--et-ink-2);
+  font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  .desktop-nav__item-icon {
+    display: inline-flex;
+    font-size: 15px;
+    color: var(--et-ink-3);
+    transition: color 0.15s ease;
+  }
+
+  .desktop-nav__item-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &:hover {
+    background: var(--et-bg-subtle);
+    color: var(--et-ink);
+  }
+
+  &.is-active {
+    background: var(--et-brand-soft);
+    color: var(--et-brand);
+    font-weight: 600;
+
+    .desktop-nav__item-icon {
+      color: var(--et-brand);
+    }
+  }
+}
+
+.desktop-nav__item--primary {
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--et-border-color);
+
+  .desktop-nav__item-icon {
+    font-size: 18px;
+  }
+
+  &.is-active {
+    border-color: var(--et-brand-border);
+  }
+}
+
+// —— 次要工具（web 工具分组）——
+.desktop-nav__minor {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.desktop-nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.desktop-nav__group-title {
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--et-ink-3);
+  letter-spacing: 1px;
+}
+
+// —— 底部：主题切换 ——
+.desktop-nav__footer {
+  flex-shrink: 0;
+  padding: 10px;
+  border-top: 1px solid var(--et-border-color);
+}
+
+.desktop-nav__theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--et-ink-2);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--et-bg-subtle);
+    color: var(--et-ink);
+  }
+}
+
+// —— 内容区 ——
+.desktop-shell__content {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}

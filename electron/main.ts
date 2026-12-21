@@ -399,9 +399,9 @@ function registerDropIpc(): void {
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 1040,
+    width: 1360,
+    height: 860,
+    minWidth: 1240,
     minHeight: 640,
     title: "etools",
     backgroundColor: "#f7f8fa",
