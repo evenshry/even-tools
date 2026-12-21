@@ -7,6 +7,9 @@ import brandLogo from "@/assets/icon.svg";
 import { tools } from "@/config/tools";
 import "@/components/ModuleHeader.scss";
 
+// 构建目标（构建期静态内联）：桌面端有左侧导航栏，隐藏顶部右侧导航
+const isDesktop = import.meta.env.VITE_TARGET === "desktop";
+
 interface ModuleHeaderProps {
   title?: string;
   center?: React.ReactNode;
@@ -75,26 +78,28 @@ const ModuleHeader: React.FC<ModuleHeaderProps> = ({ title, center }) => {
         )}
       </div>
       {center && <div className="module-header__center">{center}</div>}
-      <div className="module-header__right">
-        <div className="module-header__nav">
-          <Menu
-            mode="horizontal"
-            selectedKeys={selectedKey ? [selectedKey] : []}
-            items={menuItems}
-            onClick={({ key }) => {
-              if (key.startsWith("/")) navigate(key);
-            }}
-            className="module-header__menu"
-            triggerSubMenuAction="hover"
-          />
+      {!isDesktop && (
+        <div className="module-header__right">
+          <div className="module-header__nav">
+            <Menu
+              mode="horizontal"
+              selectedKeys={selectedKey ? [selectedKey] : []}
+              items={menuItems}
+              onClick={({ key }) => {
+                if (key.startsWith("/")) navigate(key);
+              }}
+              className="module-header__menu"
+              triggerSubMenuAction="hover"
+            />
+          </div>
+
+          <a href="https://github.com/evenshry/even-tools" target="_blank" rel="noreferrer" className="github_link">
+            GitHub
+          </a>
+
+          <ThemeToggle />
         </div>
-
-        <a href="https://github.com/evenshry/even-tools" target="_blank" rel="noreferrer" className="github_link">
-          GitHub
-        </a>
-
-        <ThemeToggle />
-      </div>
+      )}
     </header>
   );
 };
