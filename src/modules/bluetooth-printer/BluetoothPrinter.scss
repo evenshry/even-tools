@@ -100,25 +100,6 @@
   }
 }
 
-.bp-designer-grid .bp-preview-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  grid-column: 3;
-  grid-row: 1;
-
-  > * {
-    height: auto;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  > :first-child {
-    flex: 1;
-    min-height: 200px;
-  }
-}
-
 .bp-snippet-stack {
   grid-column: 1 / span 2;
   grid-row: 2;
@@ -130,10 +111,10 @@
   }
 }
 
-// ===== 编辑模式布局 =====
+// ===== 编辑模式布局（三栏标签设计器：元素库 / 画布 / 属性+打印）=====
 .bp-designer-grid {
   display: grid;
-  grid-template-columns: 1fr 280px 1fr;
+  grid-template-columns: 200px 1fr 320px;
   gap: 12px;
   flex: 1;
   min-height: 0;
@@ -144,6 +125,156 @@
   }
 }
 
+.bp-designer-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bp-designer-center {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bp-designer-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+
+  > * {
+    flex-shrink: 0;
+  }
+}
+
+// 元素库卡片网格
+.bp-lib-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.bp-lib-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  background: var(--et-bg-subtle);
+  border: 1px solid var(--et-border, #e8e8e8);
+  border-radius: var(--et-radius-md);
+  cursor: pointer;
+  transition: all 0.15s;
+  font-size: 12px;
+  color: var(--et-ink-2);
+
+  &:hover {
+    border-color: #1890ff;
+    color: #1890ff;
+    transform: translateY(-1px);
+  }
+
+  &__icon {
+    font-size: 20px;
+  }
+}
+
+// 纸带画布
+.bp-canvas {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--et-bg-card);
+    border-radius: var(--et-radius-md);
+    box-shadow: var(--et-shadow-sm);
+    margin-bottom: 12px;
+  }
+
+  &__count {
+    font-size: 12px;
+    color: var(--et-ink-3);
+    flex: 1;
+    padding-left: 4px;
+  }
+
+  &__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    justify-content: center;
+    padding: 16px 8px;
+    background: var(--et-bg-subtle);
+    border-radius: var(--et-radius-md);
+  }
+
+  &__paper {
+    align-self: flex-start;
+    background: #fff;
+    min-height: 200px;
+    padding: 12px 8px;
+    border: 1px solid #d9d9d9;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    font-family: monospace;
+    color: #000;
+  }
+
+  &__item {
+    position: relative;
+    padding: 6px 4px;
+    margin-bottom: 4px;
+    border: 1px dashed transparent;
+    border-radius: 4px;
+    cursor: grab;
+    transition: border-color 0.15s, background 0.15s;
+
+    &:hover {
+      border-color: #b0c8f0;
+    }
+
+    &.is-selected {
+      border: 1px solid #1890ff;
+      background: rgba(24, 144, 255, 0.04);
+    }
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &-del {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      display: none;
+    }
+
+    &:hover &-del {
+      display: inline-block;
+    }
+  }
+
+  &__drop-line {
+    height: 2px;
+    background: #1890ff;
+    border-radius: 1px;
+    margin: 2px 0;
+  }
+
+  &__empty {
+    padding: 48px 0;
+  }
+}
+
 // ===== 响应式 =====
 @media (max-width: 1280px) {
   .bluetooth-printer__layout {
@@ -151,7 +282,7 @@
   }
 
   .bp-designer-grid {
-    grid-template-columns: 1fr 240px 1fr;
+    grid-template-columns: 180px 1fr 280px;
   }
 }
 
@@ -185,7 +316,16 @@
 
   .bp-designer-grid {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .bp-designer-left,
+  .bp-designer-right {
+    overflow: visible;
+  }
+
+  .bp-canvas__scroll {
+    min-height: 300px;
   }
 }
 
@@ -193,5 +333,36 @@
   // —— box-shadow ——
   .bp-toolbar-row {
     box-shadow: var(--et-shadow-sm);
+  }
+}
+
+// 画布工具栏右侧操作组（打印 / 导出下拉）
+.bp-canvas__actions {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+// ===== 系统打印 =====
+// 专用纸面屏幕上隐藏；打印时隐藏整个应用界面、只显示它
+.bp-print-root {
+  display: none;
+}
+
+@media print {
+  .bluetooth-printer > *:not(.bp-print-root) {
+    display: none !important;
+  }
+
+  .bp-print-root {
+    display: block !important;
+  }
+
+  .bp-print-root__paper {
+    background: #fff;
+    color: #000;
+    font-family: monospace;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
 }

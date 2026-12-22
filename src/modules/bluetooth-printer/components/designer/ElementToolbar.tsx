@@ -1,23 +1,21 @@
-// 元素工具栏 - 添加元素 / 模板加载 / 清空
+// 元素库 - 编辑模式左栏：点击卡片添加元素 / 加载模板
+// 旧版"添加元素 Dropdown"改为图标卡片网格，点击即入画布
 
 import React from 'react';
-import { Button, Space, Dropdown, Select, Popconfirm, Typography } from 'antd';
-import type { MenuProps } from 'antd';
+import { Card, Select } from 'antd';
 import {
-  PlusOutlined, FileTextOutlined, MinusOutlined, QrcodeOutlined,
+  FileTextOutlined, MinusOutlined, QrcodeOutlined,
   BarcodeOutlined, TableOutlined, PictureOutlined,
-  ClearOutlined, FolderOpenOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons';
 import { usePrinterStore } from '../../store/usePrinterStore';
 import type { PrintElement, ElementType } from '../../data/interface';
-
-const { Text } = Typography;
 
 function genId(): string {
   return `el-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// 创建元素工厂
+// 创建元素工厂（默认值与旧版一致）
 function createElement(type: ElementType): PrintElement {
   const id = genId();
   switch (type) {
@@ -64,50 +62,45 @@ function createElement(type: ElementType): PrintElement {
   }
 }
 
-const ADD_MENU_ITEMS: MenuProps['items'] = [
-  { key: 'text', icon: <FileTextOutlined />, label: '文本' },
-  { key: 'divider', icon: <MinusOutlined />, label: '分割线' },
-  { key: 'qrcode', icon: <QrcodeOutlined />, label: '二维码' },
-  { key: 'barcode', icon: <BarcodeOutlined />, label: '条码' },
-  { key: 'table', icon: <TableOutlined />, label: '表格' },
-  { key: 'image', icon: <PictureOutlined />, label: '图片' },
+const LIBRARY: { type: ElementType; label: string; icon: React.ReactNode }[] = [
+  { type: 'text', label: '文本', icon: <FileTextOutlined /> },
+  { type: 'qrcode', label: '二维码', icon: <QrcodeOutlined /> },
+  { type: 'barcode', label: '条码', icon: <BarcodeOutlined /> },
+  { type: 'divider', label: '分割线', icon: <MinusOutlined /> },
+  { type: 'table', label: '表格', icon: <TableOutlined /> },
+  { type: 'image', label: '图片', icon: <PictureOutlined /> },
 ];
 
 const ElementToolbar: React.FC = () => {
-  const elements = usePrinterStore(s => s.elements);
   const addElement = usePrinterStore(s => s.addElement);
-  const setElements = usePrinterStore(s => s.setElements);
   const templates = usePrinterStore(s => s.templates);
   const loadTemplate = usePrinterStore(s => s.loadTemplate);
-
-  const handleAdd = ({ key }: { key: string }) => {
-    const el = createElement(key as ElementType);
-    addElement(el);
-  };
+  const setElements = usePrinterStore(s => s.setElements);
 
   const handleLoadTemplate = (id: string) => {
     const els = loadTemplate(id);
-    if (els) {
-      setElements(els);
-    }
-  };
-
-  const handleClear = () => {
-    setElements([]);
+    if (els) setElements(els);
   };
 
   return (
-    <Space wrap>
-      <Dropdown menu={{ items: ADD_MENU_ITEMS, onClick: handleAdd }}>
-        <Button size="small" type="primary" icon={<PlusOutlined />}>
-          添加元素
-        </Button>
-      </Dropdown>
-
+    <Card title="元素库" size="small" className="bp-lib-card">
+      <div className="bp-lib-grid">
+        {LIBRARY.map(item => (
+          <button
+            key={item.type}
+            type="button"
+            className="bp-lib-item"
+            onClick={() => addElement(createElement(item.type))}
+          >
+            <span className="bp-lib-item__icon">{item.icon}</span>
+            <span className="bp-lib-item__label">{item.label}</span>
+          </button>
+        ))}
+      </div>
       <Select
         size="small"
         placeholder="加载模板"
-        style={{ width: 160 }}
+        style={{ width: '100%', marginTop: 12 }}
         suffixIcon={<FolderOpenOutlined />}
         onChange={handleLoadTemplate}
         options={templates.map(t => ({
@@ -115,30 +108,7 @@ const ElementToolbar: React.FC = () => {
           label: `${t.name} (${t.elements.length} 元素)`,
         }))}
       />
-
-      {elements.length > 0 && (
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          {elements.length} 个元素
-        </Text>
-      )}
-
-      <Popconfirm
-        title="确认清空所有元素？"
-        okText="清空"
-        cancelText="取消"
-        onConfirm={handleClear}
-        disabled={elements.length === 0}
-      >
-        <Button
-          size="small"
-          danger
-          icon={<ClearOutlined />}
-          disabled={elements.length === 0}
-        >
-          清空
-        </Button>
-      </Popconfirm>
-    </Space>
+    </Card>
   );
 };
 

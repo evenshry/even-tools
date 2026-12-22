@@ -11,6 +11,7 @@ import type {
   DividerElement, TableElement, ImageElement, Alignment, BarcodeType, QrErrorLevel,
 } from '../../data/interface';
 import { compressImage, processImage, bitmapToDataUrl } from '../../utils/imageProcessor';
+import { validateBarcodeContent } from '../../utils/barcodeValidate';
 import { useThemeStore } from "@/store/useThemeStore";
 import { semanticColors } from "@/styles/themeColors";
 
@@ -200,9 +201,16 @@ const QrProps: React.FC<{
 const BarcodeProps: React.FC<{
   el: BarcodeElement;
   update: (patch: Partial<PrintElement>) => void;
-}> = ({ el, update }) => (
+}> = ({ el, update }) => {
+  // 按码制实时校验：非法内容打印机固件不会报错，只会打出废标签
+  const validation = validateBarcodeContent(el.barcodeType, el.content);
+  return (
   <>
-    <Form.Item label="内容">
+    <Form.Item
+      label="内容"
+      validateStatus={validation.ok ? (validation.message ? 'warning' : undefined) : 'error'}
+      help={validation.message}
+    >
       <Input
         value={el.content}
         onChange={(e) => update({ content: e.target.value })}
@@ -221,6 +229,7 @@ const BarcodeProps: React.FC<{
         onChange={(v) => update({ height: v ?? 80 })}
         min={10}
         max={255}
+        addonAfter="dots"
       />
     </Form.Item>
     <Form.Item label="宽度系数">
@@ -246,7 +255,8 @@ const BarcodeProps: React.FC<{
       />
     </Form.Item>
   </>
-);
+  );
+};
 
 // ===== 表格属性 =====
 // 支持逗号、引号转义，输入过程中保留原始草稿避免光标跳动

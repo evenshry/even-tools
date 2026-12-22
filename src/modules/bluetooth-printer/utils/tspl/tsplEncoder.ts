@@ -8,6 +8,7 @@
 import { encodeText as gbkEncodeText } from '../gbkEncoder';
 import { displayWidth } from '../textWidth';
 import { getQrModuleSize } from '../escPos/qrEncoder';
+import { barcodeModuleCount } from '../barcodeValidate';
 import type {
   PrintElement, QrErrorLevel, BarcodeType, Alignment,
   TextElement, BarcodeElement, QrCodeElement, DividerElement, TableElement, ImageElement,
@@ -156,7 +157,10 @@ export class TsplEncoder {
     const width = Math.max(1, Math.min(4, opts?.width ?? 2));
     const height = Math.max(8, opts?.height ?? 60);
     const showText = opts?.showText ?? true;
-    const barWidthDots = (content.length * 8 + 20) * width;
+    // 宽度估算：模块数 × 窄条 dots。旧公式（字符数×8+20）对固定宽度码制
+    // 如 EAN13（固定 95 模块）偏差很大，居中/右对齐时会明显偏移。
+    const modules = barcodeModuleCount(type, content);
+    const barWidthDots = (modules ?? content.length * 8 + 20) * width;
     this.buffer.push(cmdBarcode(this.alignX(barWidthDots, opts?.alignment ?? 'left'), this.cursorY, type, content, {
       height, readable: showText ? 1 : 0, narrow: width, wide: width * 2,
     }));
@@ -214,7 +218,8 @@ export class TsplEncoder {
   }
 
   private addBarcodeElement(el: BarcodeElement): void {
-    const barWidthDots = (el.content.length * 8 + 20) * el.width;
+    const modules = barcodeModuleCount(el.barcodeType, el.content);
+    const barWidthDots = (modules ?? el.content.length * 8 + 20) * el.width;
     this.buffer.push(cmdBarcode(this.alignX(barWidthDots, el.alignment), this.cursorY, el.barcodeType, el.content, {
       height: el.height, readable: el.showText ? 1 : 0, narrow: el.width, wide: el.width * 2,
     }));

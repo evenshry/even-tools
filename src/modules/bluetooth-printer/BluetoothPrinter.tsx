@@ -1,5 +1,6 @@
 // 蓝牙打印机工具 - 主组件
 // 双模式：指令模式 (command) / 编辑模式 (designer)
+// 编辑模式为三栏标签设计器布局：左元素库 / 中纸带画布 / 右属性+打印
 
 import React from 'react';
 import { Layout, Card } from 'antd';
@@ -20,9 +21,10 @@ import PrintHistory from './components/PrintHistory';
 
 // 编辑模式组件
 import ElementToolbar from './components/designer/ElementToolbar';
-import PrintEditor from './components/designer/PrintEditor';
+import CanvasEditor from './components/designer/CanvasEditor';
 import PropertyPanel from './components/designer/PropertyPanel';
 import PrintPreview from './components/designer/PrintPreview';
+import PrintElementRenderer from './components/designer/PrintElementRenderer';
 
 import './BluetoothPrinter.scss';
 
@@ -48,22 +50,44 @@ const CommandMode: React.FC = () => (
   </div>
 );
 
-// 编辑模式布局
+// 编辑模式布局：左（元素库）/ 中（画布）/ 右（属性 + 打印）
 const DesignerMode: React.FC = () => (
   <div className="bp-mode-panel bp-designer-mode">
-    <div className="bp-toolbar-row">
-      <ElementToolbar />
-    </div>
     <div className="bp-designer-grid">
-      <PrintEditor />
-      <PropertyPanel />
-      <div className="bp-preview-stack">
+      <aside className="bp-designer-left">
+        <ElementToolbar />
+      </aside>
+      <section className="bp-designer-center">
+        <CanvasEditor />
+      </section>
+      <aside className="bp-designer-right">
+        <PropertyPanel />
         <PrintPreview />
         <PrintHistory />
-      </div>
+      </aside>
     </div>
   </div>
 );
+
+// 系统打印专用纸面：屏幕上隐藏，@media print 时只显示它（见 SCSS 末尾）
+// 复用 PrintElementRenderer，与画布所见即所得同源；物理尺寸≈预览 px（96dpi 近似）
+const PrintSheet: React.FC = () => {
+  const elements = usePrinterStore(s => s.elements);
+  const profile = usePrinterStore(s => s.profile);
+  if (elements.length === 0) return null;
+  const width = profile.protocol === 'tspl'
+    ? Math.max(240, Math.round(profile.widthMm * 3.78))
+    : Math.max(240, profile.paperWidth * 12);
+  return (
+    <div className="bp-print-root" aria-hidden="true">
+      <div className="bp-print-root__paper" style={{ width }}>
+        {elements.map(el => (
+          <PrintElementRenderer key={el.id} element={el} paperWidth={profile.paperWidth} />
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const BluetoothPrinter: React.FC = () => {
   const mode = usePrinterStore(s => s.mode);
@@ -89,6 +113,9 @@ const BluetoothPrinter: React.FC = () => {
           </main>
         </div>
       </Content>
+
+      {/* 系统打印专用（屏幕隐藏，打印时仅显示此节点） */}
+      <PrintSheet />
     </Layout>
   );
 };

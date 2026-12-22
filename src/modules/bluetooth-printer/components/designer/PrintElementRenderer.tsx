@@ -7,6 +7,8 @@ import type {
   DividerElement, TableElement, ImageElement, Alignment,
 } from '../../data/interface';
 import { generateQrMatrix } from '../../utils/escPos/qrEncoder';
+import bwipjs from 'bwip-js/browser';
+import { BARCODE_BCID, validateBarcodeContent } from '../../utils/barcodeValidate';
 import { useThemeStore } from "@/store/useThemeStore";
 import { semanticColors } from "@/styles/themeColors";
 
@@ -108,43 +110,58 @@ const QrCodeRenderer: React.FC<{ el: QrCodeElement }> = ({ el }) => {
   );
 };
 
-// ===== 条码元素 (简化渲染) =====
+// ===== 条码元素（bwip-js 真编码渲染，与打印机固件同一编码规范）=====
 const BarcodeRenderer: React.FC<{ el: BarcodeElement }> = ({ el }) => {
-  // 简化渲染：用等宽竖线模拟条码
-  const bars = useMemo(() => {
-    const seed = el.content || '0';
-    const arr: number[] = [];
-    let h = 0;
-    for (let i = 0; i < seed.length * 8; i++) {
-      h = (h * 31 + seed.charCodeAt(i % seed.length)) & 0xffff;
-      arr.push((h & 0xff) % 3 === 0 ? 1 : 2); // 1=窄 2=宽
-    }
-    return arr;
-  }, [el.content]);
+  const mode = useThemeStore((s) => s.mode);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const barWidth = el.width;
-  const height = Math.min(el.height, 60);
+  // 输入延后计算，避免每次按键阻塞编辑
+  const deferredContent = useDeferredValue(el.content);
+  const deferredType = useDeferredValue(el.barcodeType);
+  const validation = useMemo(
+    () => validateBarcodeContent(deferredType, deferredContent),
+    [deferredType, deferredContent],
+  );
+
+  // el.height / el.width 单位为 dots；203dpi 下 1mm≈8dots。
+  // bwip 的 height 单位是 mm、scale 单位是 px/模块 —— 1 dot ≈ 1px，scale 直接取宽度系数。
+  const heightMm = Math.max(2, el.height / 8);
+  const scale = Math.max(1, el.width);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !validation.ok) return;
+    try {
+      bwipjs.toCanvas(canvas, {
+        bcid: BARCODE_BCID[deferredType],
+        text: deferredContent.trim(),
+        scale,
+        height: heightMm,
+        padding: 2, // 预览补 2 模块静区（打印机固件出码自带静区）
+        includetext: el.showText,
+        barcolor: '#000000',
+        backgroundcolor: '#ffffff',
+      });
+    } catch {
+      // 校验已拦掉绝大多数非法输入，这里兜底渲染异常（如校验位错误等边缘情况）
+    }
+  }, [deferredContent, deferredType, scale, heightMm, el.showText, validation.ok]);
+
+  if (!validation.ok) {
+    return (
+      <div style={{ ...ALIGN_STYLE[el.alignment], color: semanticColors.error?.[mode] ?? '#ff4d4f', fontSize: 12 }}>
+        (条码无法生成：{validation.message})
+      </div>
+    );
+  }
 
   return (
     <div style={{ ...ALIGN_STYLE[el.alignment] }}>
-      <div style={{ display: 'inline-block' }}>
-        <div style={{ display: 'flex', height, alignItems: 'stretch' }}>
-          {bars.map((w, i) => (
-            <div
-              key={i}
-              style={{
-                width: w * barWidth,
-                background: i % 2 === 0 ? '#000' : '#fff',
-              }}
-            />
-          ))}
-        </div>
-        {el.showText && (
-          <div style={{ textAlign: 'center', fontFamily: 'monospace', fontSize: 12, marginTop: 2 }}>
-            {el.content}
-          </div>
-        )}
-      </div>
+      <canvas
+        ref={canvasRef}
+        style={{ imageRendering: 'auto' }}
+        aria-label="条码预览"
+      />
     </div>
   );
 };

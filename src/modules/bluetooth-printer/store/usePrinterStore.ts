@@ -194,6 +194,11 @@ interface PrinterStore {
   // 编辑模式
   elements: PrintElement[];
   selectedElementId: string | null;
+  // 撤销/重做（仅内存，不持久化；undo/redo 后重算持久化由动作方负责）
+  pastElements: PrintElement[][];
+  futureElements: PrintElement[][];
+  undoElements: () => void;
+  redoElements: () => void;
   addElement: (element: PrintElement) => void;
   updateElement: (id: string, patch: Partial<PrintElement>) => void;
   removeElement: (id: string) => void;
@@ -227,6 +232,10 @@ interface PrinterStore {
   removeSavedDevice: (id: string) => void;
 }
 
+const UNDO_LIMIT = 50;
+// updateElement 连续输入合并窗口：同一元素 800ms 内的修改共享一条历史，避免逐字符撤销
+let lastUndoMeta: { id: string; at: number } | null = null;
+
 export const usePrinterStore = create<PrinterStore>((set, get) => ({
   // 模式
   mode: loadMode(),
@@ -259,23 +268,64 @@ export const usePrinterStore = create<PrinterStore>((set, get) => ({
   // 编辑模式
   elements: loadElements(),
   selectedElementId: null,
+  pastElements: [],
+  futureElements: [],
+  undoElements: () => set((s) => {
+    if (s.pastElements.length === 0) return s;
+    const past = [...s.pastElements];
+    const prev = past.pop()!;
+    lastUndoMeta = null;
+    schedulePersistElements(prev);
+    return {
+      elements: prev,
+      pastElements: past,
+      futureElements: [s.elements, ...s.futureElements].slice(0, UNDO_LIMIT),
+    };
+  }),
+  redoElements: () => set((s) => {
+    if (s.futureElements.length === 0) return s;
+    const [next, ...rest] = s.futureElements;
+    lastUndoMeta = null;
+    schedulePersistElements(next);
+    return {
+      elements: next,
+      pastElements: [...s.pastElements, s.elements].slice(-UNDO_LIMIT),
+      futureElements: rest,
+    };
+  }),
   addElement: (element) => set((s) => {
     const elements = [...s.elements, element];
+    lastUndoMeta = null;
     schedulePersistElements(elements);
-    return { elements };
+    return {
+      elements,
+      pastElements: [...s.pastElements, s.elements].slice(-UNDO_LIMIT),
+      futureElements: [],
+    };
   }),
   updateElement: (id, patch) => set((s) => {
     const elements = s.elements.map((el) =>
       el.id === id ? { ...el, ...patch } as PrintElement : el
     );
     schedulePersistElements(elements);
-    return { elements };
+    // 同元素连续编辑合并历史
+    const now = Date.now();
+    const merged = lastUndoMeta?.id === id && now - lastUndoMeta.at < 800 && s.pastElements.length > 0;
+    lastUndoMeta = { id, at: now };
+    return {
+      elements,
+      pastElements: merged ? s.pastElements : [...s.pastElements, s.elements].slice(-UNDO_LIMIT),
+      futureElements: [],
+    };
   }),
   removeElement: (id) => set((s) => {
     const elements = s.elements.filter((el) => el.id !== id);
+    lastUndoMeta = null;
     schedulePersistElements(elements);
     return {
       elements,
+      pastElements: [...s.pastElements, s.elements].slice(-UNDO_LIMIT),
+      futureElements: [],
       selectedElementId: s.selectedElementId === id ? null : s.selectedElementId,
     };
   }),
@@ -286,12 +336,22 @@ export const usePrinterStore = create<PrinterStore>((set, get) => ({
     const elements = [...s.elements];
     const [moved] = elements.splice(from, 1);
     elements.splice(to, 0, moved);
+    lastUndoMeta = null;
     schedulePersistElements(elements);
-    return { elements };
+    return {
+      elements,
+      pastElements: [...s.pastElements, s.elements].slice(-UNDO_LIMIT),
+      futureElements: [],
+    };
   }),
   setElements: (elements) => {
+    lastUndoMeta = null;
     schedulePersistElements(elements);
-    set({ elements });
+    set((s) => ({
+      elements,
+      pastElements: [...s.pastElements, s.elements].slice(-UNDO_LIMIT),
+      futureElements: [],
+    }));
   },
   selectElement: (id) => set({ selectedElementId: id }),
 
