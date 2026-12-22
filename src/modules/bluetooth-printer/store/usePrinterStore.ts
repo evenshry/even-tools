@@ -41,7 +41,7 @@ function loadCommandInput(): CommandInput {
     if (v) {
       const parsed = JSON.parse(v);
       return {
-        syntax: parsed.syntax === 'hex' ? 'hex' : 'plaintext',
+        syntax: parsed.syntax === 'hex' ? 'hex' : parsed.syntax === 'mnemonic' ? 'mnemonic' : 'plaintext',
         raw: typeof parsed.raw === 'string' ? parsed.raw : '',
         encoding: parsed.encoding === 'gbk' ? 'gbk' : 'utf8',
         appendNewline: !!parsed.appendNewline,
@@ -139,11 +139,25 @@ function loadCustomSnippets(): CommandSnippet[] {
 
 // 编辑区元素体积较大（含图片 base64），做防抖落盘
 let elementsTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingElements: PrintElement[] | null = null;
+function writePendingElements() {
+  if (elementsTimer) {
+    clearTimeout(elementsTimer);
+    elementsTimer = null;
+  }
+  if (!pendingElements) return;
+  try { localStorage.setItem(STORAGE_KEY_ELEMENTS, JSON.stringify(pendingElements)); } catch { /* ignore */ }
+  pendingElements = null;
+}
 function schedulePersistElements(elements: PrintElement[]) {
+  pendingElements = elements;
   if (elementsTimer) clearTimeout(elementsTimer);
-  elementsTimer = setTimeout(() => {
-    try { localStorage.setItem(STORAGE_KEY_ELEMENTS, JSON.stringify(elements)); } catch { /* ignore */ }
-  }, 300);
+  elementsTimer = setTimeout(writePendingElements, 300);
+}
+// 快速关页/刷新时同步补写最后一次编辑，避免 300ms 防抖窗口内丢稿
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', writePendingElements);
+  window.addEventListener('pagehide', writePendingElements);
 }
 
 function persistCustomTemplates(templates: Template[]) {
@@ -167,7 +181,14 @@ function persistCustomSnippets(snippets: CommandSnippet[]) {
 function loadSavedDevices(): SavedDevice[] {
   try {
     const v = localStorage.getItem(STORAGE_KEY_SAVED_DEVICES);
-    if (v) return JSON.parse(v);
+    if (!v) return [];
+    const parsed = JSON.parse(v);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((d): d is SavedDevice =>
+      !!d && typeof d === 'object' &&
+      typeof d.id === 'string' && typeof d.name === 'string' &&
+      typeof d.profileId === 'string' && Number.isFinite(d.lastConnectedAt)
+    );
   } catch { /* ignore */ }
   return [];
 }
@@ -251,7 +272,11 @@ export const usePrinterStore = create<PrinterStore>((set, get) => ({
   printerStatus: null,
   setProfile: (profile) => {
     try { localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profile)); } catch { /* ignore */ }
-    set({ profile });
+    // 同步更新已连接设备的配置快照，避免连接卡片显示旧协议/纸宽
+    set((s) => ({
+      profile,
+      connectedDevice: s.connectedDevice ? { ...s.connectedDevice, profile } : null,
+    }));
   },
   setConnectionState: (connectionState) => set({ connectionState }),
   setConnectedDevice: (connectedDevice) => set({ connectedDevice }),

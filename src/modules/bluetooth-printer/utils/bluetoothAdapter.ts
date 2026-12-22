@@ -121,9 +121,27 @@ export class BluetoothAdapter {
   private discoveredServices: DiscoveredServiceInfo[] = [];
   private writeServiceUuid: string | null = null;
   private disconnectHandler: ((e: Event) => void) | null = null;
+  private disconnectHandlerTarget: BluetoothDevice | null = null;
   private notifyHandler: ((e: BluetoothCharacteristicValueChangedEvent) => void) | null = null;
+  private notifyHandlerTarget: BluetoothRemoteGATTCharacteristic | null = null;
 
   onDisconnected: ((device: BluetoothDevice) => void) | null = null;
+
+  private clearDisconnectListener() {
+    if (this.disconnectHandlerTarget && this.disconnectHandler) {
+      this.disconnectHandlerTarget.removeEventListener('gattserverdisconnected', this.disconnectHandler);
+    }
+    this.disconnectHandlerTarget = null;
+    this.disconnectHandler = null;
+  }
+
+  private clearNotifyListener() {
+    if (this.notifyHandlerTarget && this.notifyHandler) {
+      this.notifyHandlerTarget.removeEventListener('characteristicvaluechanged', this.notifyHandler);
+    }
+    this.notifyHandlerTarget = null;
+    this.notifyHandler = null;
+  }
 
   // 请求设备选择 (必须由用户手势触发)
   async requestDevice(profile: PrinterProfile): Promise<BluetoothDevice> {
@@ -295,13 +313,12 @@ export class BluetoothAdapter {
   // 连接设备
   async connect(device: BluetoothDevice, profile: PrinterProfile): Promise<DiscoveredServiceInfo[]> {
     log('connect start', device.id, device.name);
+    // 先按旧目标摘除监听，避免换机重连时新设备 listener 摘不掉、旧设备断开误报
+    this.clearDisconnectListener();
+    this.clearNotifyListener();
     this.device = device;
     this.writeServiceUuid = null;
 
-    // 先移除上一次的监听，避免重连后重复触发
-    if (this.disconnectHandler) {
-      device.removeEventListener('gattserverdisconnected', this.disconnectHandler);
-    }
     this.disconnectHandler = () => {
       log('gattserverdisconnected event', device.id);
       this.writeCharacteristic = null;
@@ -309,6 +326,7 @@ export class BluetoothAdapter {
       this.writeServiceUuid = null;
       this.onDisconnected?.(device);
     };
+    this.disconnectHandlerTarget = device;
     device.addEventListener('gattserverdisconnected', this.disconnectHandler);
 
     if (!device.gatt) throw new Error('设备不支持 GATT');
@@ -361,13 +379,17 @@ export class BluetoothAdapter {
           await this.writeCharacteristic.writeValueWithoutResponse(payload);
         }
       } catch (e) {
-        // 首片失败通常是 MTU 不足，降级到 20 字节重试
-        if (offset === 0 && chunkSize > 20) {
-          logError('write chunk failed, retry with 20-byte chunks:', (e as Error).message);
+        // 仅当错误明确是长度/MTU 不支持时降级到 20 字节；
+        // 超时等异常可能已实际写入，重发会造成首片重复
+        const err = e as Error;
+        const mtuError = ['NotSupportedError', 'InvalidModificationError', 'DataError'].includes(err?.name)
+          || /length|mtu|size|too (large|long)/i.test(err?.message || '');
+        if (offset === 0 && chunkSize > 20 && mtuError) {
+          logError('write chunk exceeded MTU, retry with 20-byte chunks:', err.message);
           chunkSize = 20;
           continue;
         }
-        logError('write chunk failed:', (e as Error).message);
+        logError('write chunk failed:', err.message);
         throw e;
       }
       offset = end;
@@ -383,22 +405,25 @@ export class BluetoothAdapter {
   // 主动查询打印机状态 (ESC/POS DLE EOT n)
   // 注意：此方法会写入查询指令并尝试读取返回的特征值。
   // 部分打印机不会立即返回，需要通过 startNotifications 订阅状态推送。
-  async queryStatus(protocol: 'escpos' | 'tspl' = 'escpos'): Promise<PrinterStatus> {
+  async queryStatus(
+    protocol: 'escpos' | 'tspl' = 'escpos',
+    writeMode: 'withResponse' | 'withoutResponse' = 'withResponse',
+  ): Promise<PrinterStatus> {
     if (!this.writeCharacteristic) throw new Error('未连接写特征');
 
-    log('queryStatus start, protocol:', protocol);
+    log('queryStatus start, protocol:', protocol, 'writeMode:', writeMode);
     const online = this.isConnected();
 
     if (protocol === 'tspl') {
       const cmd = new Uint8Array([0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x0D, 0x0A]);
-      await this.writeCharacteristic.writeValueWithResponse(cmd);
+      await this.write(cmd, writeMode);
       // TSPL 的状态回复同样依赖通知，这里只反映 GATT 连接状态
       return { online };
     }
 
     // ESC/POS: DLE EOT 1 (实时状态传输) 0x10 0x04 0x01
     const query = new Uint8Array([0x10, 0x04, 0x01]);
-    await this.writeCharacteristic.writeValueWithoutResponse(query);
+    await this.write(query, writeMode);
 
     if (this.notifyCharacteristic?.readValue) {
       try {
@@ -420,13 +445,12 @@ export class BluetoothAdapter {
 
   // 订阅打印机状态推送
   async subscribeStatus(callback: (status: PrinterStatus) => void): Promise<void> {
-    if (!this.notifyCharacteristic) return;
-    await this.notifyCharacteristic.startNotifications();
+    const char = this.notifyCharacteristic;
+    if (!char) return;
+    // 先按旧目标摘除监听，避免换机后旧特征的订阅残留
+    this.clearNotifyListener();
+    await char.startNotifications();
 
-    // 移除旧监听，避免重连后同一状态触发多次
-    if (this.notifyHandler) {
-      this.notifyCharacteristic.removeEventListener('characteristicvaluechanged', this.notifyHandler);
-    }
     this.notifyHandler = (e: BluetoothCharacteristicValueChangedEvent) => {
       if (!e.target) return;
       const value: DataView = e.target.value;
@@ -436,20 +460,15 @@ export class BluetoothAdapter {
       const { offline, ...flags } = status;
       callback({ online: this.isConnected() && !offline, ...flags });
     };
-    this.notifyCharacteristic.addEventListener('characteristicvaluechanged', this.notifyHandler);
+    this.notifyHandlerTarget = char;
+    char.addEventListener('characteristicvaluechanged', this.notifyHandler);
   }
 
   // 断开连接
   async disconnect(): Promise<void> {
     log('disconnect called');
-    if (this.device && this.disconnectHandler) {
-      this.device.removeEventListener('gattserverdisconnected', this.disconnectHandler);
-      this.disconnectHandler = null;
-    }
-    if (this.notifyCharacteristic && this.notifyHandler) {
-      this.notifyCharacteristic.removeEventListener('characteristicvaluechanged', this.notifyHandler);
-      this.notifyHandler = null;
-    }
+    this.clearDisconnectListener();
+    this.clearNotifyListener();
     if (this.server) {
       this.server.disconnect();
       this.server = null;
@@ -475,6 +494,11 @@ export class BluetoothAdapter {
   // 获取发现的服务信息
   getDiscoveredServices(): DiscoveredServiceInfo[] {
     return this.discoveredServices;
+  }
+
+  // 获取写入特征所在服务 UUID
+  getWriteServiceUuid(): string | null {
+    return this.writeServiceUuid;
   }
 
   // 获取当前使用的写入特征 UUID

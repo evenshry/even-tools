@@ -1,23 +1,25 @@
 // 指令工具栏 - 发送/编码选择
 
-import React from 'react';
-import { Button, Select, InputNumber, Checkbox, Space, Tooltip, Segmented } from 'antd';
+import React, { useState } from 'react';
+import { Button, Select, InputNumber, Checkbox, Space, Tooltip, Segmented, Modal, Input } from 'antd';
 import { PrinterOutlined, ClearOutlined, SaveOutlined } from '@ant-design/icons';
 import { usePrinterStore } from '../../store/usePrinterStore';
 import { useBluetoothPrinter } from '../../hooks/useBluetoothPrinter';
-import { useCommandCompiler } from '../../hooks/useCommandCompiler';
+import type { CompileResult } from '../../hooks/useCommandCompiler';
 import { usePrintQueue } from '../../hooks/usePrintQueue';
 import type { PrintJob, CommandSyntax } from '../../data/interface';
 
-const CommandToolbar: React.FC = () => {
+const CommandToolbar: React.FC<{ compileResult: CompileResult }> = ({ compileResult }) => {
   const commandInput = usePrinterStore(s => s.commandInput);
   const setCommandInput = usePrinterStore(s => s.setCommandInput);
   const saveAsSnippet = usePrinterStore(s => s.saveAsSnippet);
   const connectedDevice = usePrinterStore(s => s.connectedDevice);
 
   const { connectionState } = useBluetoothPrinter();
-  const { bytes, error } = useCommandCompiler(commandInput);
+  const { bytes, error } = compileResult;
   const { enqueue } = usePrintQueue();
+  const [snippetModalOpen, setSnippetModalOpen] = useState(false);
+  const [snippetName, setSnippetName] = useState('');
 
   const canSend = connectionState === 'connected' && !!bytes && !error;
 
@@ -43,10 +45,15 @@ const CommandToolbar: React.FC = () => {
   };
 
   const handleSaveSnippet = () => {
-    const name = window.prompt('输入片段名称');
-    if (name) {
-      saveAsSnippet(name, commandInput);
-    }
+    setSnippetName('');
+    setSnippetModalOpen(true);
+  };
+
+  const confirmSaveSnippet = () => {
+    const name = snippetName.trim();
+    if (!name) return;
+    saveAsSnippet(name, commandInput);
+    setSnippetModalOpen(false);
   };
 
   return (
@@ -111,6 +118,26 @@ const CommandToolbar: React.FC = () => {
       >
         发送打印
       </Button>
+
+      <Modal
+        title="保存指令片段"
+        open={snippetModalOpen}
+        okText="保存"
+        cancelText="取消"
+        onOk={confirmSaveSnippet}
+        onCancel={() => setSnippetModalOpen(false)}
+        okButtonProps={{ disabled: !snippetName.trim() }}
+        destroyOnClose
+      >
+        <Input
+          autoFocus
+          maxLength={40}
+          value={snippetName}
+          placeholder="输入片段名称"
+          onChange={e => setSnippetName(e.target.value)}
+          onPressEnter={confirmSaveSnippet}
+        />
+      </Modal>
     </Space>
   );
 };

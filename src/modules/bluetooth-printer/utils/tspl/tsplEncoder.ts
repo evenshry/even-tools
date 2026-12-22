@@ -6,12 +6,13 @@
 // TSPL 需要维护一个"游标"概念，因为元素需要绝对坐标
 
 import { encodeText as gbkEncodeText } from '../gbkEncoder';
-import { displayWidth } from '../textWidth';
+import { displayWidth, clampQrSize, TSPL_QR_SIZE_MAX, wrapByWidth } from '../textWidth';
 import { getQrModuleSize } from '../escPos/qrEncoder';
 import { barcodeModuleCount } from '../barcodeValidate';
 import type {
   PrintElement, QrErrorLevel, BarcodeType, Alignment,
   TextElement, BarcodeElement, QrCodeElement, DividerElement, TableElement, ImageElement,
+  MonochromeBitmap,
 } from '../../data/interface';
 import { processImage } from '../imageProcessor';
 import {
@@ -162,7 +163,7 @@ export class TsplEncoder {
     const modules = barcodeModuleCount(type, content);
     const barWidthDots = (modules ?? content.length * 8 + 20) * width;
     this.buffer.push(cmdBarcode(this.alignX(barWidthDots, opts?.alignment ?? 'left'), this.cursorY, type, content, {
-      height, readable: showText ? 1 : 0, narrow: width, wide: width * 2,
+      height, readable: showText ? 1 : 0, narrow: width, wide: Math.min(10, width * 2),
     }));
     this.cursorY += height + (showText ? 16 : 4);
     return this;
@@ -172,7 +173,7 @@ export class TsplEncoder {
   streamQrCode(content: string, opts?: {
     level?: QrErrorLevel; cellWidth?: number; alignment?: Alignment;
   }): this {
-    const cell = Math.max(1, Math.min(10, opts?.cellWidth ?? 6));
+    const cell = clampQrSize(opts?.cellWidth ?? 6, TSPL_QR_SIZE_MAX);
     const level = opts?.level ?? 'M';
     const qrSizeDots = getQrModuleSize(content, level) * cell;
     this.buffer.push(cmdQrcode(this.alignX(qrSizeDots, opts?.alignment ?? 'left'), this.cursorY, content, {
@@ -208,7 +209,9 @@ export class TsplEncoder {
     const fontInfo = FONT_MAP[el.fontSize] || FONT_MAP[1];
     const charWidthDots = 8 * fontInfo.xMul;
     const lineHeight = 8 * fontInfo.yMul + Math.floor(el.lineSpacing / 4);
-    for (const line of el.content.split('\n')) {
+    const charsPerLine = Math.max(1, Math.floor(this.labelWidthDots / charWidthDots));
+    const lines = el.wrap ? wrapByWidth(el.content, charsPerLine) : el.content.split('\n');
+    for (const line of lines) {
       const lineWidthDots = this.measureLine(line, charWidthDots);
       this.buffer.push(cmdText(this.alignX(lineWidthDots, el.alignment), this.cursorY, fontInfo.font, line, {
         xMul: fontInfo.xMul, yMul: fontInfo.yMul,
@@ -221,14 +224,15 @@ export class TsplEncoder {
     const modules = barcodeModuleCount(el.barcodeType, el.content);
     const barWidthDots = (modules ?? el.content.length * 8 + 20) * el.width;
     this.buffer.push(cmdBarcode(this.alignX(barWidthDots, el.alignment), this.cursorY, el.barcodeType, el.content, {
-      height: el.height, readable: el.showText ? 1 : 0, narrow: el.width, wide: el.width * 2,
+      height: el.height, readable: el.showText ? 1 : 0,
+      narrow: Math.min(10, el.width), wide: Math.min(10, el.width * 2),
     }));
     this.cursorY += el.height + (el.showText ? 16 : 4);
   }
 
   private addQrElement(el: QrCodeElement): void {
     // 用真实模块数估算边长，避免预留高度偏小导致后续元素重叠
-    const cellWidth = Math.max(1, Math.min(10, el.size));
+    const cellWidth = clampQrSize(el.size, TSPL_QR_SIZE_MAX);
     const qrSizeDots = getQrModuleSize(el.content, el.errorLevel) * cellWidth;
     this.buffer.push(cmdQrcode(this.alignX(qrSizeDots, el.alignment), this.cursorY, el.content, {
       level: el.errorLevel, cellWidth,
@@ -250,11 +254,18 @@ export class TsplEncoder {
     const rowHeight = 24;
     const totalWidth = el.columns.reduce((s, c) => s + c.width, 0) || 1;
     const colWidths = el.columns.map(c => Math.floor(this.labelWidthDots * c.width / totalWidth));
+    // 单元格内按表格对齐方式定位文本（与画布预览/ESC-POS 一致）
+    const cellTextX = (text: string, startX: number, cellWidth: number): number => {
+      const inner = Math.max(8, cellWidth - 4);
+      const free = Math.max(0, inner - this.measureLine(text, 8));
+      const shift = el.alignment === 'center' ? Math.floor(free / 2) : el.alignment === 'right' ? free : 0;
+      return startX + 2 + shift;
+    };
     // 表头行
     this.buffer.push(cmdBox(0, this.cursorY, this.labelWidthDots, this.cursorY + rowHeight, 1));
     let cx = 0;
     el.columns.forEach((col, i) => {
-      this.buffer.push(cmdText(cx + 2, this.cursorY + 4, '1', col.header, { xMul: 1, yMul: 1 }));
+      this.buffer.push(cmdText(cellTextX(col.header, cx, colWidths[i]), this.cursorY + 4, '1', col.header, { xMul: 1, yMul: 1 }));
       cx += colWidths[i];
     });
     this.cursorY += rowHeight;
@@ -263,12 +274,12 @@ export class TsplEncoder {
       this.buffer.push(cmdBox(0, this.cursorY, this.labelWidthDots, this.cursorY + rowHeight, 1));
       cx = 0;
       el.columns.forEach((_, i) => {
-        this.buffer.push(cmdText(cx + 2, this.cursorY + 4, '1', row[i] || '', { xMul: 1, yMul: 1 }));
+        const cell = row[i] || '';
+        this.buffer.push(cmdText(cellTextX(cell, cx, colWidths[i]), this.cursorY + 4, '1', cell, { xMul: 1, yMul: 1 }));
         cx += colWidths[i];
       });
       this.cursorY += rowHeight;
     }
-    void el;
   }
 
   // ===== 编码打印元素数组 - 同步版本（跳过图片）=====
@@ -287,7 +298,7 @@ export class TsplEncoder {
   }
 
   // ===== 编码打印元素数组 - 异步版本（支持图片）=====
-  async encodeElementsAsync(elements: PrintElement[]): Promise<this> {
+  async encodeElementsAsync(elements: PrintElement[], imageCache?: Map<string, MonochromeBitmap>): Promise<this> {
     for (const el of elements) {
       switch (el.type) {
         case 'text': this.addTextElement(el); break;
@@ -295,17 +306,19 @@ export class TsplEncoder {
         case 'qrcode': this.addQrElement(el); break;
         case 'divider': this.addDividerElement(el); break;
         case 'table': this.addTableElement(el); break;
-        case 'image': await this.addImageElement(el); break;
+        case 'image': await this.addImageElement(el, imageCache); break;
       }
     }
     return this;
   }
 
-  private async addImageElement(el: ImageElement): Promise<void> {
+  private async addImageElement(el: ImageElement, imageCache?: Map<string, MonochromeBitmap>): Promise<void> {
     if (!el.src) return;
     // TSPL: 图片宽度 = 标签宽度（点）
     const targetWidthPx = this.labelWidthDots;
-    const bitmap = await processImage(el.src, targetWidthPx, el.dither);
+    const cacheKey = `${el.src}|${el.dither}`;
+    const bitmap = imageCache?.get(cacheKey) ?? await processImage(el.src, targetWidthPx, el.dither);
+    imageCache?.set(cacheKey, bitmap);
     const widthBytes = Math.ceil(bitmap.width / 8);
     let x = 0;
     if (el.alignment === 'center') {
@@ -392,11 +405,12 @@ export async function encodePrintElementsTsplAsync(
   labelConfig: TsplLabelConfig = DEFAULT_LABEL_CONFIG,
   encoding: 'gbk' | 'utf8' = 'utf8',
 ): Promise<TsplCompileResult> {
-  // 1. 预排版测量内容高度
+  // 1. 预排版测量内容高度（图片位图缓存复用，避免同一图片处理两遍）
+  const imageCache = new Map<string, MonochromeBitmap>();
   const measureEncoder = new TsplEncoder()
     .setEncoding(encoding)
     .setLabelConfig(labelConfig);
-  await measureEncoder.encodeElementsAsync(elements);
+  await measureEncoder.encodeElementsAsync(elements, imageCache);
   const contentHeightDots = measureEncoder.getCursorY();
 
   // 2. 动态计算标签高度
@@ -412,7 +426,7 @@ export async function encodePrintElementsTsplAsync(
   encoder.direction(finalConfig.direction);
   encoder.codepage(encoding === 'utf8' ? 'UTF-8' : 'GB18030');
   encoder.cls();
-  await encoder.encodeElementsAsync(elements);
+  await encoder.encodeElementsAsync(elements, imageCache);
   encoder.print(1, 1);
   const text = encoder.getText();
   const bytes = encoder.flush();

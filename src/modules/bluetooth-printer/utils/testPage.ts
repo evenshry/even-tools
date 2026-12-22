@@ -8,6 +8,7 @@ import type { PrinterProfile, PrintElement } from '../data/interface';
 import { encodePrintElements as encodeEscPosElements } from './escPos/escPosEncoder';
 import { CMD_SELFTEST } from './tspl/tsplCommands';
 import { encodeText } from './gbkEncoder';
+import { eanChecksum } from './barcodeValidate';
 
 /**
  * 触发打印机自检页
@@ -235,7 +236,7 @@ function generateSelfTestElements(profile: PrinterProfile): PrintElement[] {
       id: 'self-bc-ean',
       type: 'barcode',
       barcodeType: 'EAN13',
-      content: '1234567890123',
+      content: `123456789012${eanChecksum('123456789012')}`,
       height: 60,
       width: 2,
       showText: true,

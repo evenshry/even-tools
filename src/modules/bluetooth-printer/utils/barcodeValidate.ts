@@ -20,11 +20,20 @@ export interface BarcodeValidation {
   message?: string;
 }
 
-/** EAN/UPC 家族校验位（前 12 位权重 1,3 交替，模 10 取补） */
-function eanChecksum(digits12: string): number {
+/** EAN-13 校验位（前 12 位权重 1,3 交替，模 10 取补） */
+export function eanChecksum(digits12: string): number {
   let sum = 0;
   for (let i = 0; i < 12; i++) {
     sum += Number(digits12[i]) * (i % 2 === 0 ? 1 : 3);
+  }
+  return (10 - (sum % 10)) % 10;
+}
+
+/** UPC-A 校验位（前 11 位权重 3,1 交替，模 10 取补；UPC-A = EAN-13 首位补 0） */
+export function upcAChecksum(digits11: string): number {
+  let sum = 0;
+  for (let i = 0; i < 11; i++) {
+    sum += Number(digits11[i]) * (i % 2 === 0 ? 3 : 1);
   }
   return (10 - (sum % 10)) % 10;
 }
@@ -40,7 +49,7 @@ export function validateBarcodeContent(
     case 'UPC_A': {
       if (!/^\d+$/.test(value)) return { ok: false, message: 'UPC-A 仅支持数字' };
       if (value.length === 12) {
-        const expect = eanChecksum(value.slice(0, 12));
+        const expect = upcAChecksum(value.slice(0, 11));
         if (Number(value[11]) !== expect) {
           return { ok: false, message: `校验位不符：末位应为 ${expect}（输入 11 位可自动计算）` };
         }

@@ -23,8 +23,9 @@
 //
 // 注意：
 // - TSPL 为文本协议，@raw 直接原样写入指令文本，不做 hex 解码。
-// - TSPL 不支持逐行样式，@size/@bold/@underline/@linespace 会被忽略；
-//   标签尺寸/间隙/方向请在打印机设置中配置。
+// - TSPL 不支持逐行样式，@bold/@underline/@linespace 会被忽略；
+//   TSPL 下 @size WxH 在 W/H ≥ 10 时表示标签尺寸(mm)，小数值按 ESC/POS 字号忽略。
+// - @raw 后整行原样保留（含引号与空格），ESC/POS 按 hex 解析，TSPL 按文本写入。
 
 import type { MnemonicInstruction, Alignment, QrErrorLevel, BarcodeType } from '../../data/interface';
 import { EscPosEncoder } from '../escPos/escPosEncoder';
@@ -106,7 +107,13 @@ export function parseMnemonic(
     }
 
     const fail = (message: string) => lineErrors.push({ line: lineNo, message });
-    const parts = splitArgs(trimmed.slice(1));
+    const body = trimmed.slice(1);
+    // @raw 整行原样保留，避免 splitArgs 剥离 TSPL 指令中的双引号与连续空格
+    if (/^raw(?:\s|$)/i.test(body)) {
+      instructions.push({ kind: 'raw', line: lineNo, hex: body.replace(/^raw\s*/i, '').trimEnd() });
+      continue;
+    }
+    const parts = splitArgs(body);
     const cmd = parts[0]?.toLowerCase();
     const args = parts.slice(1);
 
@@ -209,10 +216,6 @@ export function parseMnemonic(
         instructions.push({ kind: 'text', line: lineNo, content, x: coord?.x, y: coord?.y });
         break;
       }
-      case 'raw':
-        // ESC/POS: hex 字节；TSPL: 原样指令文本
-        instructions.push({ kind: 'raw', line: lineNo, hex: args.join(' ') });
-        break;
       case 'print':
         // TSPL: PRINT copies,1；ESC/POS 下忽略
         instructions.push({ kind: 'print', line: lineNo, copies: parseInt(args[0], 10) || 1 });
@@ -272,14 +275,22 @@ function compileTspl(
   encoding: 'gbk' | 'utf8',
   labelConfig: TsplLabelConfig,
 ): Uint8Array {
+  // TSPL 下 @size WxH（W、H ≥ 10 mm）覆盖标签尺寸；小数值视为 ESC/POS 字号并忽略
+  const sizeInst = instructions.find(
+    (i): i is Extract<MnemonicInstruction, { kind: 'size' }> => i.kind === 'size' && i.w >= 10 && i.h >= 10,
+  );
+  const effectiveConfig: TsplLabelConfig = sizeInst
+    ? { ...labelConfig, widthMm: sizeInst.w, heightMm: sizeInst.h }
+    : labelConfig;
+
   const encoder = new TsplEncoder()
     .setEncoding(encoding)
-    .setLabelConfig(labelConfig);
+    .setLabelConfig(effectiveConfig);
 
   // 标签初始化序列
-  encoder.size(labelConfig.widthMm, labelConfig.heightMm);
-  encoder.gap(labelConfig.gapMm);
-  encoder.direction(labelConfig.direction);
+  encoder.size(effectiveConfig.widthMm, effectiveConfig.heightMm);
+  encoder.gap(effectiveConfig.gapMm);
+  encoder.direction(effectiveConfig.direction);
   encoder.codepage(encoding === 'utf8' ? 'UTF-8' : 'GB18030');
   encoder.cls();
 
@@ -339,14 +350,14 @@ function compileTspl(
         hasPrint = true;
         break;
       case 'raw':
-        // TSPL 是文本协议，@raw 原样写入指令文本
-        encoder.raw(inst.hex);
+        // TSPL 是文本协议，@raw 原样写入指令文本（含引号）
+        if (inst.hex) encoder.raw(inst.hex);
         break;
       case 'bold':
       case 'underline':
       case 'lineSpacing':
       case 'size':
-        // TSPL 不支持逐行样式，忽略
+        // TSPL 不支持逐行样式；@size 已在入口作为标签尺寸应用
         break;
     }
   }

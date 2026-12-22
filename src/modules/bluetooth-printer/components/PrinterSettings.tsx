@@ -1,7 +1,7 @@
 // 打印机设置面板
 // 连接成功后，协议和纸宽会根据设备自动推断；这里允许用户手动微调。
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Card, Select, Form, Space, Typography, Input } from "antd";
 import { SettingOutlined } from "@ant-design/icons";
 import { usePrinterStore } from "../store/usePrinterStore";
@@ -11,12 +11,58 @@ const { Text } = Typography;
 // 纸宽字符数 -> 实际毫米宽度，保持 TSPL 排版与所选纸宽一致
 const PAPER_WIDTH_MM: Record<number, number> = { 32: 58, 48: 80, 72: 72 };
 
+type UuidField = 'serviceUuid' | 'writeCharacteristicUuid' | 'notifyCharacteristicUuid';
+const BASE_UUID_SUFFIX = '-0000-1000-8000-00805f9b34fb';
+
+/** 将 4/8/128 位 UUID 统一规范化为小写 128 位；空串视为自动发现；非法返回 null */
+function normalizeUuid(input: string): string | null {
+  const v = input.trim().toLowerCase();
+  if (!v) return '';
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)) return v;
+  if (/^[0-9a-f]{4}$/.test(v)) return `0000${v}${BASE_UUID_SUFFIX}`;
+  if (/^[0-9a-f]{8}$/.test(v)) return `${v}${BASE_UUID_SUFFIX}`;
+  return null;
+}
+
 const PrinterSettings: React.FC = () => {
   const profile = usePrinterStore((s) => s.profile);
   const setProfile = usePrinterStore((s) => s.setProfile);
   const connectedDevice = usePrinterStore((s) => s.connectedDevice);
 
   const isConnected = !!connectedDevice;
+
+  const [uuidDrafts, setUuidDrafts] = useState<Record<UuidField, string>>({
+    serviceUuid: profile.serviceUuid,
+    writeCharacteristicUuid: profile.writeCharacteristicUuid ?? '',
+    notifyCharacteristicUuid: profile.notifyCharacteristicUuid ?? '',
+  });
+  const [uuidErrors, setUuidErrors] = useState<Partial<Record<UuidField, string>>>({});
+
+  useEffect(() => {
+    setUuidDrafts({
+      serviceUuid: profile.serviceUuid,
+      writeCharacteristicUuid: profile.writeCharacteristicUuid ?? '',
+      notifyCharacteristicUuid: profile.notifyCharacteristicUuid ?? '',
+    });
+    setUuidErrors({});
+  }, [profile.serviceUuid, profile.writeCharacteristicUuid, profile.notifyCharacteristicUuid]);
+
+  const handleUuidChange = (field: UuidField, value: string) => {
+    setUuidDrafts(prev => ({ ...prev, [field]: value }));
+    const normalized = normalizeUuid(value);
+    if (normalized === null) {
+      setUuidErrors(prev => ({ ...prev, [field]: 'UUID 格式不正确（支持 4/8 位短 UUID 或完整 128 位）' }));
+      return;
+    }
+    setUuidErrors(prev => ({ ...prev, [field]: undefined }));
+    setProfile({ ...profile, [field]: normalized });
+  };
+
+  const handleUuidBlur = (field: UuidField) => {
+    if (!uuidErrors[field]) return;
+    setUuidDrafts(prev => ({ ...prev, [field]: profile[field] ?? '' }));
+    setUuidErrors(prev => ({ ...prev, [field]: undefined }));
+  };
 
   return (
     <Card
@@ -108,29 +154,38 @@ const PrinterSettings: React.FC = () => {
           tooltip="设备无法自动发现可写特征时，手动指定打印服务"
         >
           <Input
-            value={profile.serviceUuid}
-            onChange={(e) => setProfile({ ...profile, serviceUuid: e.target.value.trim() })}
+            value={uuidDrafts.serviceUuid}
+            onChange={(e) => handleUuidChange('serviceUuid', e.target.value)}
+            onBlur={() => handleUuidBlur('serviceUuid')}
+            status={uuidErrors.serviceUuid ? 'error' : undefined}
             placeholder="000018f0-0000-1000-8000-00805f9b34fb"
             style={{ fontSize: 12 }}
           />
+          {uuidErrors.serviceUuid && <Text type="danger" style={{ fontSize: 11 }}>{uuidErrors.serviceUuid}</Text>}
         </Form.Item>
 
         <Form.Item label="写特征 UUID（可选）" style={{ marginBottom: 5 }}>
           <Input
-            value={profile.writeCharacteristicUuid}
-            onChange={(e) => setProfile({ ...profile, writeCharacteristicUuid: e.target.value.trim() })}
+            value={uuidDrafts.writeCharacteristicUuid}
+            onChange={(e) => handleUuidChange('writeCharacteristicUuid', e.target.value)}
+            onBlur={() => handleUuidBlur('writeCharacteristicUuid')}
+            status={uuidErrors.writeCharacteristicUuid ? 'error' : undefined}
             placeholder="00002af9-0000-1000-8000-00805f9b34fb"
             style={{ fontSize: 12 }}
           />
+          {uuidErrors.writeCharacteristicUuid && <Text type="danger" style={{ fontSize: 11 }}>{uuidErrors.writeCharacteristicUuid}</Text>}
         </Form.Item>
 
         <Form.Item label="通知特征 UUID（可选）" style={{ marginBottom: 5 }}>
           <Input
-            value={profile.notifyCharacteristicUuid}
-            onChange={(e) => setProfile({ ...profile, notifyCharacteristicUuid: e.target.value.trim() })}
+            value={uuidDrafts.notifyCharacteristicUuid}
+            onChange={(e) => handleUuidChange('notifyCharacteristicUuid', e.target.value)}
+            onBlur={() => handleUuidBlur('notifyCharacteristicUuid')}
+            status={uuidErrors.notifyCharacteristicUuid ? 'error' : undefined}
             placeholder="留空自动发现（用于状态推送）"
             style={{ fontSize: 12 }}
           />
+          {uuidErrors.notifyCharacteristicUuid && <Text type="danger" style={{ fontSize: 11 }}>{uuidErrors.notifyCharacteristicUuid}</Text>}
         </Form.Item>
       </Form>
     </Card>

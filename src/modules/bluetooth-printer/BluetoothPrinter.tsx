@@ -6,6 +6,7 @@ import React from 'react';
 import { Layout, Card } from 'antd';
 import ModuleHeader from '@/components/ModuleHeader';
 import { usePrinterStore } from './store/usePrinterStore';
+import { useCommandCompiler } from './hooks/useCommandCompiler';
 
 // 共享组件
 import ModeSwitcher from './components/ModeSwitcher';
@@ -31,24 +32,29 @@ import './BluetoothPrinter.scss';
 const { Content } = Layout;
 
 // 指令模式布局
-const CommandMode: React.FC = () => (
-  <div className="bp-mode-panel bp-command-mode">
-    <div className="bp-toolbar-row">
-      <CommandToolbar />
-    </div>
-    <div className="bp-command-grid">
-      <Card size="small" className="bp-editor-card" title="指令编辑" styles={{ body: { padding: 8, height: 'calc(100% - 40px)', overflow: 'auto' } }}>
-        <CommandEditor />
-      </Card>
-      <div className="bp-preview-stack">
-        <HexPreview />
+const CommandMode: React.FC = () => {
+  // 工具栏与字节预览共用一次编译结果，避免同一输入编译两遍
+  const commandInput = usePrinterStore(s => s.commandInput);
+  const compileResult = useCommandCompiler(commandInput);
+  return (
+    <div className="bp-mode-panel bp-command-mode">
+      <div className="bp-toolbar-row">
+        <CommandToolbar compileResult={compileResult} />
       </div>
-      <div className="bp-snippet-stack">
-        <PrintHistory />
+      <div className="bp-command-grid">
+        <Card size="small" className="bp-editor-card" title="指令编辑" styles={{ body: { padding: 8, height: 'calc(100% - 40px)', overflow: 'auto' } }}>
+          <CommandEditor />
+        </Card>
+        <div className="bp-preview-stack">
+          <HexPreview compileResult={compileResult} />
+        </div>
+        <div className="bp-snippet-stack">
+          <PrintHistory />
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 // 编辑模式布局：左（元素库）/ 中（画布）/ 右（属性 + 打印）
 const DesignerMode: React.FC = () => (

@@ -79,6 +79,8 @@ export function useBluetoothPrinter() {
         log('onDisconnected callback fired');
         setConnectionState('disconnected');
         setConnectedDevice(null);
+        // 被动断连时清空旧状态标签，避免残留「缺纸/在线」误导
+        setPrinterStatus(null);
         message.warning('打印机已断开连接');
       };
 
@@ -86,7 +88,7 @@ export function useBluetoothPrinter() {
         id: device.id,
         name: device.name || '未知设备',
         profile: actualProfile,
-        actualServiceUuid: serviceUuids[0],
+        actualServiceUuid: adapter.getWriteServiceUuid() || serviceUuids[0],
         actualWriteCharacteristicUuid: adapter.getWriteCharacteristicUuid() || undefined,
         actualNotifyCharacteristicUuid: adapter.getNotifyCharacteristicUuid() || undefined,
       };
@@ -117,7 +119,7 @@ export function useBluetoothPrinter() {
         message.error(`连接失败: ${err.message}`);
       }
     }
-  }, [profile, setConnectionState, setConnectedDevice, setProfile, saveDevice]);
+  }, [profile, setConnectionState, setConnectedDevice, setPrinterStatus, setProfile, saveDevice]);
 
   const disconnect = useCallback(async () => {
     log('disconnect callback start');
@@ -143,7 +145,7 @@ export function useBluetoothPrinter() {
       return;
     }
     try {
-      const status = await adapter.queryStatus(profile.protocol);
+      const status = await adapter.queryStatus(profile.protocol, profile.writeMode);
       log('queryStatus result:', status);
       setPrinterStatus(status);
       message.success('已读取打印机状态');
@@ -151,7 +153,7 @@ export function useBluetoothPrinter() {
       log('queryStatus error:', e);
       message.error(`读取状态失败: ${(e as Error).message}`);
     }
-  }, [profile.protocol, setPrinterStatus]);
+  }, [profile.protocol, profile.writeMode, setPrinterStatus]);
 
   const write = useCallback(async (
     data: Uint8Array,

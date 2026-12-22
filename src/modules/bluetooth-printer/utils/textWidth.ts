@@ -2,6 +2,25 @@
 // 热敏打印机按字符单元排版：ASCII 占 1 格，中文/全角/emoji 占 2 格
 // 统一用显示宽度计算换行、补空格、分割线重复次数
 
+import type { Alignment } from '../data/interface';
+
+/** 二维码模块宽度的统一边界：取两协议交集 1..10，保证画布/PNG/打印三端一致 */
+export const QR_SIZE_MIN = 1;
+export const QR_SIZE_MAX = 10;
+export const TSPL_QR_SIZE_MAX = 10;
+
+export function clampQrSize(size: number, max: number = QR_SIZE_MAX): number {
+  const n = Number.isFinite(size) ? Math.round(size) : 6;
+  return Math.max(QR_SIZE_MIN, Math.min(max, n));
+}
+
+/** 分割线重复次数：画布预览 / PNG 导出 / ESC-POS 编码共用同一口径 */
+export function dividerRepeat(char: string, paperWidth: number): number {
+  const ch = char && char.length > 0 ? Array.from(char)[0] : '-';
+  const charWidth = Math.max(1, displayWidth(ch));
+  return Math.max(1, Math.floor(Math.max(1, paperWidth) / charWidth));
+}
+
 const WIDE_RANGES: ReadonlyArray<readonly [number, number]> = [
   [0x1100, 0x115f], // 韩文字母
   [0x2e80, 0x303e], // CJK 部首/标点
@@ -55,6 +74,19 @@ export function padByWidth(text: string, width: number): string {
   const used = displayWidth(text);
   if (used >= width) return truncateByWidth(text, width);
   return text + ' '.repeat(width - used);
+}
+
+// 按对齐方式在单元格宽度内补齐（表格三端统一口径）
+export function padAlignedByWidth(text: string, width: number, alignment: Alignment): string {
+  const used = displayWidth(text);
+  if (used >= width) return truncateByWidth(text, width);
+  const pad = width - used;
+  if (alignment === 'right') return ' '.repeat(pad) + text;
+  if (alignment === 'center') {
+    const left = Math.floor(pad / 2);
+    return ' '.repeat(left) + text + ' '.repeat(pad - left);
+  }
+  return text + ' '.repeat(pad);
 }
 
 // 按显示宽度自动换行（保留原有换行符）

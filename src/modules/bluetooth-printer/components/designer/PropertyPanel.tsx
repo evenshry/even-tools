@@ -174,9 +174,9 @@ const QrProps: React.FC<{
     </Form.Item>
     <Form.Item label="尺寸">
       <Select
-        value={el.size}
+        value={Math.max(1, Math.min(10, el.size)) as QrCodeElement['size']}
         onChange={(v) => update({ size: v })}
-        options={Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `${i + 1}` }))}
+        options={Array.from({ length: 10 }, (_, i) => ({ value: (i + 1) as QrCodeElement['size'], label: `${i + 1}` }))}
       />
     </Form.Item>
     <Form.Item label="纠错级别">
@@ -485,7 +485,7 @@ const ImageProps: React.FC<{
       )}
       <Form.Item label="打印宽度">
         <Text type="secondary" style={{ fontSize: 12 }}>
-          {profile.paperWidth} 字符 ({profile.paperWidth * 8} 点) / {profile.dpi}dpi
+          {profile.paperWidth} 字符 ({profile.paperWidth * 12} 点) / {profile.dpi}dpi
         </Text>
         <Text type="secondary" style={{ fontSize: 11, marginTop: 4, display: 'block' }}>
           图片自动缩放至纸张宽度，高度按比例计算

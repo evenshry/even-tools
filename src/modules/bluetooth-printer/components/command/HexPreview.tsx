@@ -3,18 +3,16 @@
 import React from 'react';
 import { Card, Typography, Empty, Alert, Space } from 'antd';
 import { EyeOutlined } from '@ant-design/icons';
-import { usePrinterStore } from '../../store/usePrinterStore';
-import { useCommandCompiler } from '../../hooks/useCommandCompiler';
+import type { CompileResult } from '../../hooks/useCommandCompiler';
 import { formatHexDump } from '../../utils/command/hexDump';
 import { useThemeStore } from "@/store/useThemeStore";
 import { semanticColors } from "@/styles/themeColors";
 
 const { Text } = Typography;
 
-const HexPreview: React.FC = () => {
+const HexPreview: React.FC<{ compileResult: CompileResult }> = ({ compileResult }) => {
   const mode = useThemeStore((s) => s.mode);
-  const commandInput = usePrinterStore(s => s.commandInput);
-  const { bytes, error, byteCount } = useCommandCompiler(commandInput);
+  const { bytes, error, byteCount } = compileResult;
 
   if (error) {
     return (

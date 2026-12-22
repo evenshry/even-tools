@@ -9,6 +9,7 @@ import type {
 import { generateQrMatrix } from '../../utils/escPos/qrEncoder';
 import bwipjs from 'bwip-js/browser';
 import { BARCODE_BCID, validateBarcodeContent } from '../../utils/barcodeValidate';
+import { dividerRepeat, clampQrSize } from '../../utils/textWidth';
 import { useThemeStore } from "@/store/useThemeStore";
 import { semanticColors } from "@/styles/themeColors";
 
@@ -49,7 +50,7 @@ const DividerRenderer: React.FC<{ el: DividerElement; paperWidth: number }> = ({
   const ch = el.char && el.char.length > 0 ? el.char[0] : '-';
   return (
     <div style={{ fontFamily: 'monospace', fontSize: 12, lineHeight: 1, overflow: 'hidden' }}>
-      {ch.repeat(paperWidth)}
+      {ch.repeat(dividerRepeat(ch, paperWidth))}
     </div>
   );
 };
@@ -72,7 +73,7 @@ const QrCodeRenderer: React.FC<{ el: QrCodeElement }> = ({ el }) => {
   }, [deferredContent, deferredLevel]);
 
   const size = matrix?.length ?? 0;
-  const cellSize = Math.max(2, Math.min(8, el.size));
+  const cellSize = clampQrSize(el.size);
   const px = size * cellSize;
 
   // 用 canvas 一次性绘制，避免大版本号生成上万个 SVG 节点

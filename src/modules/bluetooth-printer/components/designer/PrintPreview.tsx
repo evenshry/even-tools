@@ -2,7 +2,7 @@
 // 蓝牙「发送打印」主入口已上移至画布工具栏（显眼位置），本卡片只显示编译状态与模板操作
 
 import React, { useEffect, useState } from 'react';
-import { Card, Space, Button, Select, Empty, Typography, Tag, Alert } from 'antd';
+import { Card, Space, Button, Select, Empty, Typography, Tag, Alert, Modal, Input } from 'antd';
 import {
   PrinterOutlined, SaveOutlined,
 } from '@ant-design/icons';
@@ -28,6 +28,8 @@ const PrintPreview: React.FC = () => {
   const [compileResultBytes, setCompileResultBytes] = useState<number | null>(null);
   const [compileError, setCompileError] = useState<string | null>(null);
   const [isCompiling, setIsCompiling] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [templateName, setTemplateName] = useState('');
 
   useEffect(() => {
     if (elements.length === 0) {
@@ -61,10 +63,15 @@ const PrintPreview: React.FC = () => {
   const hasPendingChanges = debouncedElements !== elements;
 
   const handleSaveTemplate = () => {
-    const name = window.prompt('输入模板名称');
-    if (name) {
-      saveAsTemplate(name, elements);
-    }
+    setTemplateName('');
+    setTemplateModalOpen(true);
+  };
+
+  const confirmSaveTemplate = () => {
+    const name = templateName.trim();
+    if (!name) return;
+    saveAsTemplate(name, elements);
+    setTemplateModalOpen(false);
   };
 
   return (
@@ -131,6 +138,25 @@ const PrintPreview: React.FC = () => {
           )}
         </>
       )}
+      <Modal
+        title="保存标签模板"
+        open={templateModalOpen}
+        okText="保存"
+        cancelText="取消"
+        onOk={confirmSaveTemplate}
+        onCancel={() => setTemplateModalOpen(false)}
+        okButtonProps={{ disabled: !templateName.trim() }}
+        destroyOnClose
+      >
+        <Input
+          autoFocus
+          maxLength={40}
+          value={templateName}
+          placeholder="输入模板名称"
+          onChange={e => setTemplateName(e.target.value)}
+          onPressEnter={confirmSaveTemplate}
+        />
+      </Modal>
     </Card>
   );
 };

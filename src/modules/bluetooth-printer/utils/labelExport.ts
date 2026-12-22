@@ -7,6 +7,7 @@
 import bwipjs from 'bwip-js/browser';
 import { generateQrMatrix } from './escPos/qrEncoder';
 import { BARCODE_BCID, validateBarcodeContent } from './barcodeValidate';
+import { dividerRepeat, clampQrSize } from './textWidth';
 import {
   encodePrintElements, encodePrintElementsAsync, type EscPosCompileResult,
 } from './escPos/escPosEncoder';
@@ -100,12 +101,12 @@ function drawText(ctx: Ctx, el: TextElement, x: number, y: number, w: number): n
 }
 
 // ===== 分割线元素（对应 DividerRenderer：monospace 12px、超出裁剪）=====
-function drawDivider(ctx: Ctx, el: DividerElement, x: number, y: number, w: number): number {
-  const ch = el.char && el.char.length > 0 ? el.char[0] : '-';
+function drawDivider(ctx: Ctx, el: DividerElement, x: number, y: number, w: number, paperWidth: number): number {
+  const ch = el.char && el.char.length > 0 ? Array.from(el.char)[0] : '-';
   ctx.font = `12px ${MONO_FONT}`;
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#000';
-  const full = ch.repeat(32);
+  const full = ch.repeat(dividerRepeat(ch, paperWidth));
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, 12);
@@ -131,7 +132,7 @@ function drawQrCode(ctx: Ctx, el: QrCodeElement, x: number, y: number, w: number
     return 14;
   }
   const size = matrix.length;
-  const cellSize = Math.max(2, Math.min(8, el.size));
+  const cellSize = clampQrSize(el.size);
   const px = size * cellSize;
   const drawX = textAlignX(el.alignment, x, w, px);
   ctx.fillStyle = '#fff';
@@ -289,7 +290,7 @@ export async function renderLabelToCanvas(
     const isLast = i === elements.length - 1;
     let h: number;
     if (el.type === 'text') h = drawText(measureCtx, el, contentX, 0, contentW);
-    else if (el.type === 'divider') h = drawDivider(measureCtx, el, contentX, 0, contentW);
+    else if (el.type === 'divider') h = drawDivider(measureCtx, el, contentX, 0, contentW, profile.paperWidth);
     else if (el.type === 'qrcode') h = drawQrCode(measureCtx, el, contentX, 0, contentW);
     else if (el.type === 'barcode') h = drawBarcode(measureCtx, el, contentX, 0, contentW);
     else if (el.type === 'table') h = drawTable(measureCtx, el, contentX, 0, contentW);
@@ -309,7 +310,7 @@ export async function renderLabelToCanvas(
     const el = elements[i];
     const isLast = i === elements.length - 1;
     if (el.type === 'text') drawText(ctx, el, contentX, cursorY, contentW);
-    else if (el.type === 'divider') drawDivider(ctx, el, contentX, cursorY, contentW);
+    else if (el.type === 'divider') drawDivider(ctx, el, contentX, cursorY, contentW, profile.paperWidth);
     else if (el.type === 'qrcode') drawQrCode(ctx, el, contentX, cursorY, contentW);
     else if (el.type === 'barcode') drawBarcode(ctx, el, contentX, cursorY, contentW);
     else if (el.type === 'table') drawTable(ctx, el, contentX, cursorY, contentW);

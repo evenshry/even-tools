@@ -5,6 +5,16 @@ export const ESC = 0x1b;
 export const GS = 0x1d;
 export const LF = 0x0a;
 
+// 大数组（如 576×2048 位图可达 147456 字节）不能用 push(...data) 展开，
+// 否则超过 JS 引擎参数上限会抛 RangeError: Maximum call stack size exceeded
+const APPEND_CHUNK = 8192;
+export function appendBytes(target: number[], data: readonly number[] | Uint8Array): void {
+  for (let i = 0; i < data.length; i += APPEND_CHUNK) {
+    const end = Math.min(i + APPEND_CHUNK, data.length);
+    for (let j = i; j < end; j++) target.push(data[j]);
+  }
+}
+
 // 初始化打印机
 export const CMD_INIT = [ESC, 0x40];
 
@@ -67,9 +77,11 @@ export const cmdBarcode = (m: number, data: number[]): number[] => {
   if (!BARCODE_FUNCTION_A.has(m) && data.length > 255) {
     throw new Error('条码内容超过 255 字节，无法用单条 ESC/POS 指令打印');
   }
-  return BARCODE_FUNCTION_A.has(m)
-    ? [GS, 0x6b, m, ...data, 0x00]
-    : [GS, 0x6b, m, data.length, ...data];
+  const isFunctionA = BARCODE_FUNCTION_A.has(m);
+  const out = isFunctionA ? [GS, 0x6b, m] : [GS, 0x6b, m, data.length];
+  appendBytes(out, data);
+  if (isFunctionA) out.push(0x00);
+  return out;
 };
 
 // 二维码相关 (GS ( k)
@@ -88,7 +100,9 @@ export const cmdQrData = (data: number[]): number[] => {
   const len = data.length + 3;
   const pL = len & 0xff;
   const pH = (len >> 8) & 0xff;
-  return [GS, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30, ...data];
+  const out = [GS, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30];
+  appendBytes(out, data);
+  return out;
 };
 
 // 打印存储的 QR
@@ -112,5 +126,7 @@ export const cmdImage = (width: number, height: number, data: number[]): number[
   const xH = (bytesPerLine >> 8) & 0xff;
   const yL = height & 0xff;
   const yH = (height >> 8) & 0xff;
-  return [GS, 0x76, 0x30, 0x00, xL, xH, yL, yH, ...data];
+  const out = [GS, 0x76, 0x30, 0x00, xL, xH, yL, yH];
+  appendBytes(out, data);
+  return out;
 };

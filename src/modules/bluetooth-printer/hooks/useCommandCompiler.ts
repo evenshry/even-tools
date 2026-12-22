@@ -20,7 +20,8 @@ export function useCommandCompiler(input: CommandInput): CompileResult {
   const profile = usePrinterStore((s) => s.profile);
 
   return useMemo(() => {
-    if (!input.raw.trim()) {
+    // 仅空串视作无输入；纯空格/换行也是合法打印内容
+    if (input.raw.length === 0) {
       return { bytes: null, hexPreview: '', error: null, byteCount: 0 };
     }
 

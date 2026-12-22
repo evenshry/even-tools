@@ -9,14 +9,14 @@ import type {
 import { processImage } from '../imageProcessor';
 import {
   CMD_INIT, cmdAlign, cmdBold, cmdUnderline, cmdFontSize,
-  cmdLineSpacing, cmdFeed, cmdCut, cmdBuzzer,
+  cmdLineSpacing, cmdFeed, cmdCut, cmdBuzzer, appendBytes,
   BARCODE_TYPE_MAP, cmdBarcodeHeight, cmdBarcodeWidth, cmdBarcodeText,
   cmdBarcode, cmdQrModel, QR_LEVEL_MAP, cmdQrLevel, cmdQrSize, cmdQrData,
   CMD_QR_PRINT, CMD_DEFAULT_LINE_SPACING, cmdImage, LF,
 } from './escPosCommands';
 
 import { encodeText as gbkEncodeText } from '../gbkEncoder';
-import { displayWidth, padByWidth, wrapByWidth } from '../textWidth';
+import { dividerRepeat, clampQrSize, padAlignedByWidth, wrapByWidth } from '../textWidth';
 
 function encodeText(text: string, encoding: 'gbk' | 'utf8'): number[] {
   return Array.from(gbkEncodeText(text, encoding));
@@ -56,17 +56,16 @@ export class EscPosEncoder {
   }
   textLine(s: string): this { this.text(s); this.buffer.push(LF); this.textBuffer.push('\n'); return this; }
   feed(n: number): this { this.buffer.push(...cmdFeed(n)); this.textBuffer.push(`ESC d ${n}`); return this; }
-  cut(full: boolean = true): this { this.buffer.push(...cmdCut(full)); this.textBuffer.push(`GS V ${full ? '1' : '0'}`); return this; }
+  cut(full: boolean = true): this { this.buffer.push(...cmdCut(full)); this.textBuffer.push(`GS V ${full ? '0' : '1'}`); return this; }
   buzzer(times: number, duration: number): this {
-    this.buffer.push(...cmdBuzzer(times, duration)); this.textBuffer.push(`ESC ( B ${times},${duration}`); return this;
+    this.buffer.push(...cmdBuzzer(times, duration)); this.textBuffer.push(`ESC B ${times},${duration}`); return this;
   }
 
   // ===== 分割线 =====
   divider(char: string = '-', width: number = 32): this {
-    // 按字符显示宽度计算重复次数：全角字符占 2 格
-    const charWidth = Math.max(1, displayWidth(char));
-    const count = Math.max(1, Math.floor(width / charWidth));
-    const line = char.repeat(count);
+    // 与画布预览/PNG 导出共用同一重复次数口径（按字符显示宽度折算）
+    const count = dividerRepeat(char, width);
+    const line = (char && char.length > 0 ? Array.from(char)[0] : '-').repeat(count);
     this.buffer.push(...encodeText(line, this.encoding));
     this.buffer.push(LF);
     this.textBuffer.push(line + '\n');
@@ -91,25 +90,26 @@ export class EscPosEncoder {
   // ===== 二维码 (ESC/POS 原生指令) =====
   qrcode(content: string, size: number = 6, level: QrErrorLevel = 'M'): this {
     const data = encodeText(content, 'utf8');
+    const cell = clampQrSize(size);
     this.buffer.push(...cmdQrModel(2));
-    this.buffer.push(...cmdQrSize(size));
+    this.buffer.push(...cmdQrSize(cell));
     this.buffer.push(...cmdQrLevel(QR_LEVEL_MAP[level]));
-    this.buffer.push(...cmdQrData(data));
+    appendBytes(this.buffer, cmdQrData(data));
     this.buffer.push(...CMD_QR_PRINT);
-    this.textBuffer.push(`QRCODE "${content}" size=${size} level=${level}`);
+    this.textBuffer.push(`QRCODE "${content}" size=${cell} level=${level}`);
     return this;
   }
 
   // ===== 位图 =====
   image(width: number, height: number, data: number[]): this {
-    this.buffer.push(...cmdImage(width, height, data));
+    appendBytes(this.buffer, cmdImage(width, height, data));
     this.textBuffer.push(`IMAGE ${width}x${height}`);
     return this;
   }
 
   // ===== 直接写入原始字节 =====
   raw(data: Uint8Array | number[]): this {
-    this.buffer.push(...(data instanceof Uint8Array ? Array.from(data) : data));
+    appendBytes(this.buffer, data);
     this.textBuffer.push('[RAW BYTES]');
     return this;
   }
@@ -152,7 +152,7 @@ export class EscPosEncoder {
     const targetWidthPx = this.imagePaperWidth * 12;
     const bitmap = await processImage(el.src, targetWidthPx, el.dither);
     this.buffer.push(...cmdAlign(el.alignment === 'left' ? 0 : el.alignment === 'center' ? 1 : 2));
-    this.buffer.push(...cmdImage(bitmap.width, bitmap.height, Array.from(bitmap.data)));
+    appendBytes(this.buffer, cmdImage(bitmap.width, bitmap.height, Array.from(bitmap.data)));
     this.buffer.push(LF);
     this.textBuffer.push(`IMAGE ${bitmap.width}x${bitmap.height}`);
   }
@@ -203,7 +203,7 @@ export class EscPosEncoder {
     let headerLine = '';
     el.columns.forEach(col => {
       const w = Math.floor(col.width * scale);
-      headerLine += padByWidth(col.header, w);
+      headerLine += padAlignedByWidth(col.header, w, el.alignment);
     });
     this.textLine(headerLine);
     this.divider('-', paperWidth);
@@ -212,7 +212,7 @@ export class EscPosEncoder {
       let line = '';
       el.columns.forEach((col, i) => {
         const w = Math.floor(col.width * scale);
-        line += padByWidth(row[i] || '', w);
+        line += padAlignedByWidth(row[i] || '', w, el.alignment);
       });
       this.textLine(line);
     }
