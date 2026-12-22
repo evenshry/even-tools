@@ -40,7 +40,7 @@ const PropertyPanel: React.FC = () => {
       <Card
         title={<Space><SettingOutlined />属性</Space>}
         size="small"
-        style={{ height: '100%' }}
+        className="bp-designer-right__props"
       >
         <Empty description="点击元素以编辑属性" />
       </Card>
@@ -55,7 +55,8 @@ const PropertyPanel: React.FC = () => {
     <Card
       title={<Space><SettingOutlined />属性 - {selected.type}</Space>}
       size="small"
-      style={{ height: '100%', overflow: 'auto' }}
+      className="bp-designer-right__props"
+      styles={{ body: { height: 'calc(100% - 40px)', overflow: 'auto' } }}
     >
       <Form layout="vertical" size="small">
         {selected.type === 'text' && (

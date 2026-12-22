@@ -148,6 +148,13 @@
   > * {
     flex-shrink: 0;
   }
+
+  // 属性面板占满剩余高度、内部滚动；编译状态与打印历史保持自然高度、始终可见
+  > .bp-designer-right__props {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
 }
 
 // 元素库卡片网格
