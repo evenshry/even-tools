@@ -4919,7 +4919,6 @@ __metadata:
     globals: "npm:^16.5.0"
     http-mitm-proxy: "npm:^1.1.0"
     immer: "npm:^11.2.14"
-    jsbarcode: "npm:^3.12.3"
     jsonc-parser: "npm:^3.3.1"
     pngjs: "npm:^7.0.0"
     prism-react-renderer: "npm:^2.4.1"
@@ -5848,13 +5847,6 @@ __metadata:
   bin:
     js-yaml: bin/js-yaml.js
   checksum: 10c0/263e4a8fbb922b005e4a5bd171b5695e3fb3e1f689b9cb63cbf07a004289a37ce4dcdd3e5b2a414fbf00d29d2be5734484598dfb4c50235622d71b08b9bc0894
-  languageName: node
-  linkType: hard
-
-"jsbarcode@npm:^3.12.3":
-  version: 3.12.3
-  resolution: "jsbarcode@npm:3.12.3"
-  checksum: 10c0/da6683fe036eb288b92159d4f46b96cc376bcd0b7048715aaa7dc47f20e3d6d505b59e645818ed9685c399ed79c513197e30cf0540c94627d9dee19d0a67ddaa
   languageName: node
   linkType: hard
 
