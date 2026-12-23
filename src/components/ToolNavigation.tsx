@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import {
   SearchOutlined,
   ArrowRightOutlined,
+  ExportOutlined,
+  GithubOutlined,
+  CodeOutlined,
   SunOutlined,
   MoonOutlined,
 } from "@ant-design/icons";
@@ -254,7 +257,64 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
 
       <footer className="et-footer">
         <div className="et-container et-footer__inner">
-          <span>etools · 纯前端工具集</span>
+          <div className="et-footer__brand">
+            <Link to="/" className="et-footer__brand-link">
+              <img src={brandLogo} alt="etools" className="et-footer__logo" />
+              <span className="et-footer__brand-name">etools</span>
+            </Link>
+            <p className="et-footer__brand-desc">
+              纯前端工具集 · 实用工具 · 触手可及
+            </p>
+            <span className="et-footer__author">
+              <span className="et-footer__author-dot" aria-hidden />
+              by Even
+            </span>
+          </div>
+
+          <nav className="et-footer__links" aria-label="站点链接">
+            <a
+              href="https://github.com/evenshry"
+              target="_blank"
+              rel="noreferrer"
+              className="et-footer__link"
+            >
+              <GithubOutlined aria-hidden />
+              <span>GitHub 主页</span>
+              <ExportOutlined
+                className="et-footer__link-arrow"
+                aria-hidden
+              />
+            </a>
+            <a
+              href="https://github.com/evenshry/even-tools"
+              target="_blank"
+              rel="noreferrer"
+              className="et-footer__link"
+            >
+              <CodeOutlined aria-hidden />
+              <span>项目源码</span>
+              <ExportOutlined
+                className="et-footer__link-arrow"
+                aria-hidden
+              />
+            </a>
+            <a
+              href="https://beian.miit.gov.cn/"
+              target="_blank"
+              rel="noreferrer"
+              className="et-footer__link et-footer__link--icp"
+            >
+              <span>蜀ICP备20002342号</span>
+              <ExportOutlined
+                className="et-footer__link-arrow"
+                aria-hidden
+              />
+            </a>
+          </nav>
+        </div>
+
+        <div className="et-container et-footer__bottom">
+          <span>© {new Date().getFullYear()} etools</span>
           <span className="et-footer__tech">React · TypeScript · Vite</span>
         </div>
       </footer>

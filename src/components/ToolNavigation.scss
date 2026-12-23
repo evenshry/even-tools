@@ -475,21 +475,139 @@
 // —— Footer ——
 .et-footer {
   margin-top: auto;
-  padding-block: var(--et-sp-6);
+  padding-top: var(--et-sp-10);
+  padding-bottom: var(--et-sp-6);
+  background: color-mix(in srgb, var(--et-bg-card) 55%, transparent);
   border-top: 1px solid var(--et-border);
+  font-size: var(--et-fs-sm);
+  color: var(--et-muted-foreground);
 }
 
 .et-footer__inner {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: var(--et-sp-8);
+
+  @media (min-width: 640px) {
+    flex-direction: row;
+  }
+}
+
+.et-footer__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--et-sp-2);
-  font-size: var(--et-fs-sm);
+}
+
+.et-footer__brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--et-sp-2);
+  color: var(--et-foreground);
+  text-decoration: none;
+  transition: color var(--et-transition);
+
+  &:hover {
+    color: var(--et-primary);
+  }
+}
+
+.et-footer__logo {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
+.et-footer__brand-name {
+  font-size: var(--et-fs-lg);
+  font-weight: var(--et-fw-strong);
+  letter-spacing: -0.01em;
+}
+
+.et-footer__brand-desc {
+  margin: 0;
+  color: var(--et-muted-foreground);
+}
+
+// 朱魂点睛：作者署名徽章
+.et-footer__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--et-sp-1);
+  padding: 3px 10px;
+  border: 1px solid var(--et-brand-border);
+  border-radius: var(--et-radius-full);
+  background: var(--et-brand-soft);
+  color: var(--et-brand);
+  font-size: var(--et-fs-xs);
+  font-weight: var(--et-fw-medium);
+  letter-spacing: 0.02em;
+}
+
+.et-footer__author-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--et-radius-full);
+  background: var(--et-brand);
+}
+
+.et-footer__links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--et-sp-3);
+
+  @media (min-width: 640px) {
+    align-items: flex-end;
+  }
+}
+
+.et-footer__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--et-sp-2);
+  color: var(--et-muted-foreground);
+  text-decoration: none;
+  transition: color var(--et-transition);
+
+  &:hover {
+    color: var(--et-primary);
+
+    .et-footer__link-arrow {
+      transform: translate(2px, -2px);
+    }
+  }
+}
+
+.et-footer__link-arrow {
+  font-size: 11px;
+  opacity: 0.65;
+  transition: transform var(--et-transition);
+}
+
+.et-footer__link--icp {
+  font-size: var(--et-fs-xs);
+}
+
+.et-footer__bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--et-sp-2);
+  margin-top: var(--et-sp-8);
+  padding-top: var(--et-sp-4);
+  border-top: 1px solid var(--et-border);
+  font-size: var(--et-fs-xs);
   color: var(--et-muted-foreground);
 
   @media (min-width: 640px) {
     flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 }
 
