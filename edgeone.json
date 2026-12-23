@@ -1,4 +1,4 @@
 {
-  "installCommand": "npm install -g yarn@4.16.0 && yarn install",
+  "installCommand": "corepack yarn install",
   "nodeVersion": "22.11.0"
 }
