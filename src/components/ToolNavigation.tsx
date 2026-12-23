@@ -12,7 +12,7 @@ import {
 import ToolIcon from "@/components/ToolIcon";
 import { useThemeStore } from "@/store/useThemeStore";
 import brandLogo from "@/assets/icon.svg";
-import heroVisual from "@/assets/hero-visual.jpg";
+import heroVisual from "@/assets/hero-visual.webp";
 import "./ToolNavigation.scss";
 
 // 工具元数据接口
@@ -197,15 +197,20 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
           <div className="et-hero__image">
             <img
               src={heroVisual}
-              alt="工具集主视觉"
+              alt="etools 在线工具集界面预览"
+              width={1280}
+              height={720}
+              fetchPriority="high"
+              decoding="async"
               className="et-hero__image-img"
             />
           </div>
         </div>
       </section>
 
-      <section id="tools" className="et-tools-section">
+      <section id="tools" className="et-tools-section" aria-labelledby="et-tools-heading">
         <div className="et-container">
+          <h2 id="et-tools-heading" className="et-sr-only">全部在线工具</h2>
           <div className="et-chips" role="group" aria-label="工具分类筛选">
             {CATEGORY_OPTIONS.map((opt) => (
               <button

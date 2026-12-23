@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "etools 工具箱 —— 纯前端工具集 + 网络抓包 + 局域网互传，一套代码同时构建网站与桌面应用",
-  "homepage": "https://evenshry.github.io/even-tools/",
+  "homepage": "https://sloveg.store/",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {

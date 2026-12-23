@@ -1,5 +1,11 @@
 import { Suspense, lazy, useEffect, type ReactNode } from "react";
-import { createHashRouter, Navigate, Outlet, useLocation } from "react-router-dom";
+import {
+  createBrowserRouter,
+  createHashRouter,
+  Navigate,
+  Outlet,
+  useLocation,
+} from "react-router-dom";
 import UnitConverter from "@/modules/unit-converter";
 import HabitTracker from "@/modules/habit-tracker";
 import ColorCalculator from "@/modules/color-calculator";
@@ -14,6 +20,7 @@ import EvenCapture from "@/modules/even-capture";
 import EvenDrop from "@/modules/even-drop";
 import ToolNavigation from "@/components/ToolNavigation";
 import { tools } from "@/config/tools";
+import { applyRouteSeo } from "@/utils/seo";
 
 // 构建目标：desktop = Electron 桌面应用，web = 静态网站（构建期静态内联）
 const isDesktop = import.meta.env.VITE_TARGET === "desktop";
@@ -24,6 +31,7 @@ const DropApp = lazy(() => import("@/desktop/drop/DropApp"));
 const DesktopShell = lazy(() => import("@/desktop/shell/DesktopShell"));
 
 // 桌面功能路由守卫：网站构建下访问自动跳转对应介绍页
+// eslint-disable-next-line react-refresh/only-export-components
 function DesktopGuard({ children }: { children: ReactNode }) {
   if (!isDesktop) {
     return <Navigate to="/even-capture" replace />;
@@ -31,14 +39,13 @@ function DesktopGuard({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-// 根据当前路由动态更新网站标题（格式：etools-工具名称）
+// 根据当前路由同步 title / description / keywords / canonical / OG 等 SEO 元数据
 // eslint-disable-next-line react-refresh/only-export-components
 function RouteLayout() {
   const location = useLocation();
   const { pathname } = location;
   useEffect(() => {
-    const tool = tools.find((t) => t.path === pathname || t.desktopPath === pathname);
-    document.title = tool ? `etools-${tool.name}` : "etools 实用工具，触手可及";
+    applyRouteSeo(pathname);
   }, [pathname]);
   return (
     <Suspense fallback={null}>
@@ -47,8 +54,12 @@ function RouteLayout() {
   );
 }
 
+// 网站端用 BrowserRouter（真实路径便于搜索引擎收录，需托管平台配 SPA 回退）；
+// Electron 桌面端走 file://，必须用 HashRouter。
+const createRouter = isDesktop ? createHashRouter : createBrowserRouter;
+
 // 创建应用路由配置
-export const router = createHashRouter([
+export const router = createRouter([
   {
     element: <RouteLayout />,
     children: [
