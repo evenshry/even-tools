@@ -77,7 +77,7 @@
   "overrides": {
     "vite": "npm:rolldown-vite@7.2.5"
   },
-  "packageManager": "yarn@4.16.0",
+  "packageManager": "yarn@1.22.22",
   "build": {
     "appId": "com.evenshry.etools",
     "productName": "etools",
