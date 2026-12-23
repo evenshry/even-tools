@@ -38,7 +38,7 @@ function RouteLayout() {
   const { pathname } = location;
   useEffect(() => {
     const tool = tools.find((t) => t.path === pathname || t.desktopPath === pathname);
-    document.title = tool ? `etools-${tool.name}` : "etools";
+    document.title = tool ? `etools-${tool.name}` : "etools 实用工具，触手可及";
   }, [pathname]);
   return (
     <Suspense fallback={null}>
