@@ -44,6 +44,7 @@ export class FeedbackApiError extends Error {
 
 interface CallResult<T> {
   body: T;
+  /** 响应头 X-RateLimit-Remaining，属于当前调用所命中的限流桶：读接口是读窗口剩余，写接口是每日提交额度，两者不可混用 */
   remaining?: number;
 }
 
@@ -101,9 +102,8 @@ async function callApi<T>(payload: Record<string, unknown>): Promise<CallResult<
 export async function fetchMessages(limit = 100): Promise<{
   items: MessageItem[];
   total: number;
-  remaining?: number;
 }> {
-  const { body, remaining } = await callApi<SuggestionsResponse>({
+  const { body } = await callApi<SuggestionsResponse>({
     action: "suggestions",
     limit,
   });
@@ -111,7 +111,6 @@ export async function fetchMessages(limit = 100): Promise<{
   return {
     items,
     total: typeof body.total === "number" ? body.total : items.length,
-    remaining,
   };
 }
 

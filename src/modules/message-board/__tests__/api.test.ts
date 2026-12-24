@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("message-board api", () => {
-  it("读取留言：POST suggestions 并解析 total / data / remaining", async () => {
+  it("读取留言：POST suggestions 并解析 total / data，不返回写额度", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       mockResponse(
         {
@@ -49,7 +49,7 @@ describe("message-board api", () => {
     expect(JSON.parse(init.body)).toEqual({ action: "suggestions", limit: 100 });
     expect(result.total).toBe(2);
     expect(result.items.map((i) => i.id)).toEqual(["2", "1"]);
-    expect(result.remaining).toBe(29);
+    expect("remaining" in result).toBe(false);
     expect(result.items[0].sourceIp).toBe("203.0.113.9");
     expect(result.items[1].sourceIp).toBe("");
   });

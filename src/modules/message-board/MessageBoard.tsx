@@ -36,6 +36,7 @@ const MessageBoard: React.FC = () => {
   const [listError, setListError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // 仅来自 addSuggest（写接口）的每日提交剩余额度，勿用 suggestions 的读限流额度覆盖
   const [remaining, setRemaining] = useState<number | undefined>(undefined);
   const [freshId, setFreshId] = useState("");
 
@@ -46,7 +47,6 @@ const MessageBoard: React.FC = () => {
       const result = await fetchMessages(LIST_LIMIT);
       setItems(result.items);
       setTotal(result.total);
-      setRemaining(result.remaining);
     } catch (error) {
       setListError(error instanceof Error ? error.message : "加载留言失败");
     } finally {
