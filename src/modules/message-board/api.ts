@@ -1,5 +1,5 @@
 // 留言板接口封装：阿里云 ESA 边缘函数 even-tools（EdgeKV 命名空间 kv_etools）
-export const FEEDBACK_ENDPOINT = "http://api.sloveg.store/even-tools";
+export const FEEDBACK_ENDPOINT = "https://api.sloveg.store/even-tools";
 
 const REQUEST_TIMEOUT_MS = 10000;
 
