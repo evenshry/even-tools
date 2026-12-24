@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { Menu } from "antd";
+import { Menu, Tooltip } from "antd";
+import { MessageOutlined } from "@ant-design/icons";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ThemeToggle from "@/components/ThemeToggle";
 import ToolIcon from "@/components/ToolIcon";
@@ -96,6 +97,19 @@ const ModuleHeader: React.FC<ModuleHeaderProps> = ({ title, center }) => {
           <a href="https://github.com/evenshry/even-tools" target="_blank" rel="noreferrer" className="github_link">
             GitHub
           </a>
+
+          <Tooltip title="留言板">
+            <Link
+              to="/message-board"
+              className={
+                "module-header__icon-link" +
+                (location.pathname === "/message-board" ? " is-active" : "")
+              }
+              aria-label="留言板"
+            >
+              <MessageOutlined aria-hidden />
+            </Link>
+          </Tooltip>
 
           <ThemeToggle />
         </div>

@@ -219,6 +219,33 @@
   gap: var(--et-sp-2);
 }
 
+// —— 留言板图标入口 ——
+.module-header__icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--et-radius-full);
+  border: 1px solid var(--et-border);
+  background: var(--et-card);
+  color: var(--et-ink-2);
+  font-size: var(--et-fs-md);
+  text-decoration: none;
+  transition:
+    color var(--et-transition),
+    border-color var(--et-transition),
+    background var(--et-transition);
+
+  &:hover,
+  &:focus,
+  &.is-active {
+    color: var(--et-primary);
+    border-color: var(--et-primary);
+    background: var(--et-brand-soft);
+  }
+}
+
 // —— 主题切换按钮 ——
 .module-header .theme-toggle.ant-btn-text {
   display: inline-flex;

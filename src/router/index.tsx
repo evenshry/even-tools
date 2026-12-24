@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import UnitConverter from "@/modules/unit-converter";
 import HabitTracker from "@/modules/habit-tracker";
+import MessageBoard from "@/modules/message-board";
 import ColorCalculator from "@/modules/color-calculator";
 import RegexSandbox from "@/modules/regex-sandbox";
 import VisualPageBuilder from "@/modules/visual-page-builder";
@@ -75,6 +76,10 @@ export const router = createRouter([
       {
         path: "/habit-tracker", // 习惯追踪器页面
         element: <HabitTracker />,
+      },
+      {
+        path: "/message-board", // 留言板页面
+        element: <MessageBoard />,
       },
       {
         path: "/color-calculator", // 颜色计算器页面

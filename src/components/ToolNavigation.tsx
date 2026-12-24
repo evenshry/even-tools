@@ -6,6 +6,7 @@ import {
   ExportOutlined,
   GithubOutlined,
   CodeOutlined,
+  MessageOutlined,
   SunOutlined,
   MoonOutlined,
 } from "@ant-design/icons";
@@ -277,6 +278,10 @@ const ToolNavigation: React.FC<ToolNavigationProps> = ({ tools }) => {
           </div>
 
           <nav className="et-footer__links" aria-label="站点链接">
+            <Link to="/message-board" className="et-footer__link">
+              <MessageOutlined aria-hidden />
+              <span>留言板</span>
+            </Link>
             <a
               href="https://github.com/evenshry"
               target="_blank"
